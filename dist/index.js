@@ -47971,6 +47971,7 @@ var require_constants10 = __commonJS(function(exports) {
     "::/128": "Unspecified",
     "::1/128": "Loopback",
     "::ffff:0:0/96": "IPv4-mapped",
+    "::ffff:0:0:0/96": "IPv4-translated",
     "ff00::/8": "Multicast",
     "fe80::/10": "Link-local unicast",
     "fc00::/7": "Unique local",
@@ -48474,7 +48475,7 @@ var require_ipv6 = __commonJS(function(exports) {
           return entry[1];
         }
       }
-      return "Global unicast";
+      return this.isHostInSubnet(GLOBAL_UNICAST_SUBNET) ? "Global unicast" : "Reserved";
     }
     getBits(start, end) {
       return BigInt(`0b${this.getBitsBase2(start, end)}`);
@@ -100335,5 +100336,5 @@ export {
   run
 };
 
-//# debugId=9A8AA883DF4AEC9E64756E2164756E21
+//# debugId=4CB0572BF140BD8764756E2164756E21
 //# sourceMappingURL=index.js.map
