@@ -54612,9 +54612,9 @@ var require_unescape = __commonJS(function(exports) {
       return "!" + (0, exports.unescape)(s.slice(4), { windowsPathsNoEscape, magicalBraces });
     }
     if (magicalBraces) {
-      return windowsPathsNoEscape ? s.replace(/\[([^/\\])\]/g, "$1") : s.replace(/((?!\\).|^)\[([^/\\])\]/g, "$1$2").replace(/\\([^/])/g, "$1");
+      return windowsPathsNoEscape ? s.replace(/\[([^/\\])\]/g, "$1") : s.replace(/\\.|\[([^/\\])\]/g, (match, value) => value ?? match).replace(/\\([^/])/g, "$1");
     }
-    return windowsPathsNoEscape ? s.replace(/\[([^/\\{}])\]/g, "$1") : s.replace(/((?!\\).|^)\[([^/\\{}])\]/g, "$1$2").replace(/\\([^/{}])/g, "$1");
+    return windowsPathsNoEscape ? s.replace(/\[([^/\\{}])\]/g, "$1") : s.replace(/\\.|\[([^/\\{}])\]/g, (match, value) => value ?? match).replace(/\\([^/{}])/g, "$1");
   };
   exports.unescape = unescape;
 });
@@ -54673,6 +54673,7 @@ var require_commonjs9 = __commonJS(function(exports) {
     preserveMultipleSlashes: 0,
     windowsNoMagicRoot: 0
   }).map((k, i) => [k, 24 * 3 ** i]));
+  var jsonKey = (o) => JSON.stringify(copyOptions(o));
   var optionsKey = (o) => {
     let n = 0;
     let wpe = false;
@@ -54698,7 +54699,7 @@ var require_commonjs9 = __commonJS(function(exports) {
           else if (p === "linux")
             n += 9;
           else
-            return JSON.stringify(o);
+            return jsonKey(o);
           break;
         }
         case "optimizationLevel":
@@ -54708,17 +54709,17 @@ var require_commonjs9 = __commonJS(function(exports) {
           break;
         case "braceExpandMax":
           if (v !== undefined && v !== DEFAULT_BRACE_EXPAND_MAX) {
-            return JSON.stringify(o);
+            return jsonKey(o);
           }
           break;
         case "maxGlobstarRecursion":
           if (v !== undefined && v !== DEFAULT_GLOB_STAR_RECURSION_MAX) {
-            return JSON.stringify(o);
+            return jsonKey(o);
           }
           break;
         case "normalize":
           if (v !== undefined)
-            return JSON.stringify(o);
+            return jsonKey(o);
           break;
         default:
           n += (booleanWeights.get(k) ?? 0) * tri(v);
@@ -55678,7 +55679,7 @@ var require_commonjs9 = __commonJS(function(exports) {
         }
         return partial || sawSome;
       }
-      return !!this.#matchGlobStarBodySections(file, segments, file.length - fileTailMatch, fileIndex, 0, partial, 0, !!fileTailMatch, new Set);
+      return !!this.#matchGlobStarBodySections(file, segments, file.length - fileTailMatch, fileIndex, 0, partial, 0, !!fileTailMatch, new Array(segments.length).fill(-1));
     }
     #getGlobstarParts(pattern, partial, patternIndex) {
       let byStart = this.#globstarParts.get(pattern);
@@ -55734,10 +55735,9 @@ var require_commonjs9 = __commonJS(function(exports) {
       const [body, need] = bs;
       const after = partial ? fileLength : fileLength - need;
       while (fileIndex <= after) {
-        const key = bodyIndex * (file.length + 1) + fileIndex;
-        if (tried.has(key))
+        if (fileIndex <= tried[bodyIndex])
           return false;
-        tried.add(key);
+        tried[bodyIndex] = fileIndex;
         const m = this.#matchOne(file, body, partial, fileIndex, 0, fileIndex + body.length);
         if (m && globStarDepth < this.maxGlobstarRecursion) {
           const sub = this.#matchGlobStarBodySections(file, bodySegments, fileLength, fileIndex + body.length, bodyIndex + 1, partial, globStarDepth + 1, sawTail, tried);
@@ -100705,5 +100705,5 @@ export {
   run
 };
 
-//# debugId=FE9892078E5738AF64756E2164756E21
+//# debugId=4C90E0C53682D69B64756E2164756E21
 //# sourceMappingURL=index.js.map
