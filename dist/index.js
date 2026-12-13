@@ -29182,7 +29182,7 @@ var require_oidc = __commonJS(function(exports) {
 var require_package2 = __commonJS(function(exports, module) {
   module.exports = {
     name: "@sigstore/sign",
-    version: "5.1.1",
+    version: "5.1.2",
     description: "Sigstore signing library",
     main: "dist/index.js",
     types: "dist/index.d.ts",
@@ -29209,7 +29209,7 @@ var require_package2 = __commonJS(function(exports, module) {
     },
     devDependencies: {
       "@sigstore/jest": "^0.0.0",
-      "@sigstore/mock": "^0.13.1",
+      "@sigstore/mock": "^0.13.3",
       "@sigstore/rekor-types": "^5.0.0",
       "@types/make-fetch-happen": "^10.0.4"
     },
@@ -51286,6 +51286,7 @@ var require_fetch3 = __commonJS(function(exports) {
     return mod && mod.__esModule ? mod : { default: mod };
   };
   Object.defineProperty(exports, "__esModule", { value: true });
+  exports.fetchWithSameOriginRedirects = fetchWithSameOriginRedirects;
   exports.fetchWithRetry = fetchWithRetry;
   var promise_retry_1 = require_lib2();
   var http2_1 = __require("http2");
@@ -51294,6 +51295,59 @@ var require_fetch3 = __commonJS(function(exports) {
   var util_1 = require_util9();
   var error_1 = require_error4();
   var { HTTP2_HEADER_LOCATION, HTTP2_HEADER_CONTENT_TYPE, HTTP2_HEADER_USER_AGENT, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_TOO_MANY_REQUESTS, HTTP_STATUS_REQUEST_TIMEOUT } = http2_1.constants;
+  var REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+  var DEFAULT_MAX_REDIRECTS = 20;
+  async function fetchWithSameOriginRedirects(url, options) {
+    const origin = new URL(url).origin;
+    const headers = { ...options.headers };
+    let currentURL = url;
+    let method = (options.method || "GET").toUpperCase();
+    let body = options.body;
+    for (let redirects = 0;; redirects++) {
+      const response = await (0, make_fetch_happen_1.default)(currentURL, {
+        ...options,
+        method,
+        headers,
+        body,
+        redirect: "manual"
+      });
+      if (!REDIRECT_STATUSES.includes(response.status)) {
+        return response;
+      }
+      const location = response.headers.get(HTTP2_HEADER_LOCATION);
+      response.body?.resume();
+      if (!location) {
+        throw new error_1.HTTPError({
+          status: response.status,
+          message: "redirect location is missing"
+        });
+      }
+      const target = new URL(location, currentURL);
+      if (target.origin !== origin) {
+        throw new error_1.HTTPError({
+          status: response.status,
+          message: "cross-origin redirect refused",
+          location: target.href
+        });
+      }
+      if (redirects >= (options.follow ?? DEFAULT_MAX_REDIRECTS)) {
+        throw new error_1.HTTPError({
+          status: response.status,
+          message: "maximum redirects exceeded"
+        });
+      }
+      if (response.status === 303 || method === "POST" && [301, 302].includes(response.status)) {
+        method = "GET";
+        body = undefined;
+        for (const header of Object.keys(headers)) {
+          if (header.toLowerCase() === "content-length") {
+            delete headers[header];
+          }
+        }
+      }
+      currentURL = target.href;
+    }
+  }
   async function fetchWithRetry(url, options) {
     return (0, promise_retry_1.promiseRetry)(async (retry, attemptNum) => {
       const method = options.method || "POST";
@@ -51301,13 +51355,17 @@ var require_fetch3 = __commonJS(function(exports) {
         [HTTP2_HEADER_USER_AGENT]: util_1.ua.getUserAgent(),
         ...options.headers
       };
-      const response = await (0, make_fetch_happen_1.default)(url, {
+      const fetcher = options.sameOriginRedirects ? fetchWithSameOriginRedirects : make_fetch_happen_1.default;
+      const response = await fetcher(url, {
         method,
         headers,
         body: options.body,
         timeout: options.timeout,
         retry: false
       }).catch((reason) => {
+        if (reason instanceof error_1.HTTPError) {
+          throw reason;
+        }
         proc_log_1.log.http("fetch", `${method} ${url} attempt ${attemptNum} failed with ${reason}`);
         return retry(reason);
       });
@@ -51372,7 +51430,8 @@ var require_fulcio = __commonJS(function(exports) {
         },
         body: JSON.stringify(request),
         timeout,
-        retry
+        retry,
+        sameOriginRedirects: true
       });
       return response.json();
     }
@@ -52408,13 +52467,10 @@ var require_config = __commonJS(function(exports) {
 
 // node_modules/@sigstore/sign/dist/identity/ci.js
 var require_ci = __commonJS(function(exports) {
-  var __importDefault = exports && exports.__importDefault || function(mod) {
-    return mod && mod.__esModule ? mod : { default: mod };
-  };
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CIContextProvider = undefined;
-  var make_fetch_happen_1 = __importDefault(require_lib12());
   var node_child_process_1 = __require("node:child_process");
+  var fetch_1 = require_fetch3();
   var providers = [getGHAToken, getBuildkiteToken, getEnv];
 
   class CIContextProvider {
@@ -52433,7 +52489,7 @@ var require_ci = __commonJS(function(exports) {
     }
     const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
     url.searchParams.append("audience", audience);
-    const response = await (0, make_fetch_happen_1.default)(url.href, {
+    const response = await (0, fetch_1.fetchWithSameOriginRedirects)(url.href, {
       retry: 2,
       headers: {
         Accept: "application/json",
@@ -58203,6 +58259,7 @@ var require_trust = __commonJS(function(exports) {
   }
   function createCertAuthority(ca) {
     return {
+      uri: ca.uri,
       certChain: ca.certChain.certificates.map((cert) => {
         return core_1.X509Certificate.parse(Buffer.from(cert.rawBytes));
       }),
@@ -58235,10 +58292,38 @@ var require_trust = __commonJS(function(exports) {
 var require_certificate = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.CertificateChainVerifier = undefined;
+  exports.verifySigningCertificateProfile = verifySigningCertificateProfile;
   exports.verifyCertificateChain = verifyCertificateChain;
+  var core_1 = require_dist6();
   var error_1 = require_error9();
   var trust_1 = require_trust();
-  function verifyCertificateChain(timestamp, leaf, certificateAuthorities) {
+  var EXTENSION_OID_EXTENDED_KEY_USAGE = "2.5.29.37";
+  var EKU_OID_CODE_SIGNING = "1.3.6.1.5.5.7.3.3";
+  var SUPPORTED_CRITICAL_EXTENSIONS = new Set([
+    "2.5.29.14",
+    "2.5.29.15",
+    "2.5.29.17",
+    "2.5.29.19",
+    EXTENSION_OID_EXTENDED_KEY_USAGE,
+    core_1.EXTENSION_OID_SCT
+  ]);
+  function verifySigningCertificateProfile(leaf) {
+    if (!leaf.extKeyUsage?.digitalSignature) {
+      throw new error_1.VerificationError({
+        code: "CERTIFICATE_ERROR",
+        message: "signing certificate is missing digitalSignature key usage"
+      });
+    }
+    const eku = leaf.extension(EXTENSION_OID_EXTENDED_KEY_USAGE);
+    const ekuOIDs = (eku?.valueObj.subs[0]?.subs || []).map((sub) => sub.toOID());
+    if (!ekuOIDs.includes(EKU_OID_CODE_SIGNING)) {
+      throw new error_1.VerificationError({
+        code: "CERTIFICATE_ERROR",
+        message: "signing certificate is missing codeSigning extended key usage"
+      });
+    }
+  }
+  function verifyCertificateChain(timestamp, leaf, certificateAuthorities, purpose) {
     const cas = (0, trust_1.filterCertAuthorities)(certificateAuthorities, timestamp);
     let error;
     for (const ca of cas) {
@@ -58246,7 +58331,8 @@ var require_certificate = __commonJS(function(exports) {
         const verifier = new CertificateChainVerifier({
           trustedCerts: ca.certChain,
           untrustedCert: leaf,
-          timestamp
+          timestamp,
+          purpose
         });
         return verifier.verify();
       } catch (err) {
@@ -58265,6 +58351,7 @@ var require_certificate = __commonJS(function(exports) {
     trustedCerts;
     localCerts;
     timestamp;
+    purpose;
     constructor(opts) {
       this.untrustedCert = opts.untrustedCert;
       this.trustedCerts = opts.trustedCerts;
@@ -58273,6 +58360,7 @@ var require_certificate = __commonJS(function(exports) {
         opts.untrustedCert
       ]);
       this.timestamp = opts.timestamp;
+      this.purpose = opts.purpose;
     }
     verify() {
       const certificatePath = this.sort();
@@ -58359,6 +58447,80 @@ var require_certificate = __commonJS(function(exports) {
         throw new error_1.VerificationError({
           code: "CERTIFICATE_ERROR",
           message: "certificate chain must contain at least one certificate"
+        });
+      }
+      const requiredEKU = this.purpose === "timestamping" ? "1.3.6.1.5.5.7.3.8" : this.purpose === "code-signing" ? EKU_OID_CODE_SIGNING : undefined;
+      for (const [index, cert] of path.entries()) {
+        const seen = new Set;
+        for (const extension of cert.extensions) {
+          if (extension.subs.length !== 2 && extension.subs.length !== 3 || !extension.subs[extension.subs.length - 1].tag.isOctetString()) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: "invalid certificate extension"
+            });
+          }
+          const oid = extension.subs[0].toOID();
+          if (seen.has(oid)) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: `duplicate certificate extension: ${oid}`
+            });
+          }
+          seen.add(oid);
+          const critical = extension.subs.length === 3 && extension.subs[1].toBoolean();
+          if (critical && !SUPPORTED_CRITICAL_EXTENSIONS.has(oid)) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: `unsupported critical certificate extension: ${oid}`
+            });
+          }
+        }
+        const eku = cert.extension(EXTENSION_OID_EXTENDED_KEY_USAGE);
+        if (eku) {
+          if (!requiredEKU && eku.critical) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: "cannot verify critical extended key usage without a purpose"
+            });
+          }
+          const sequence = eku.valueObj.subs[0];
+          if (!sequence || !sequence.tag.isUniversal() || sequence.tag.number !== 16 || sequence.subs.length === 0) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: "invalid extended key usage"
+            });
+          }
+          const usages = sequence.subs.map((usage) => usage.toOID());
+          if (requiredEKU && !usages.includes(requiredEKU) && !usages.includes("2.5.29.37.0")) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: "certificate extended key usage does not permit this purpose"
+            });
+          }
+          if (index === 0 && this.purpose === "timestamping" && (!eku.critical || usages.length !== 1 || usages[0] !== requiredEKU)) {
+            throw new error_1.VerificationError({
+              code: "CERTIFICATE_ERROR",
+              message: "invalid timestamping extended key usage"
+            });
+          }
+        } else if (index === 0 && this.purpose === "timestamping") {
+          throw new error_1.VerificationError({
+            code: "CERTIFICATE_ERROR",
+            message: "missing timestamping extended key usage"
+          });
+        }
+      }
+      const leafKeyUsage = path[0].extKeyUsage;
+      if (this.purpose && leafKeyUsage && !leafKeyUsage.digitalSignature && !(this.purpose === "timestamping" && leafKeyUsage.valueObj.subs[0].toBitString()[1] === 1)) {
+        throw new error_1.VerificationError({
+          code: "CERTIFICATE_ERROR",
+          message: "certificate key usage does not permit digital signatures"
+        });
+      }
+      if (path.length > 1 && path[0].extBasicConstraints?.isCA) {
+        throw new error_1.VerificationError({
+          code: "CERTIFICATE_ERROR",
+          message: "leaf certificate must not be a CA"
         });
       }
       const validCAs = path.slice(1).every((cert) => cert.isCA);
@@ -58475,9 +58637,10 @@ var require_key4 = __commonJS(function(exports) {
     return { key: key.publicKey };
   }
   function verifyCertificate(leaf, timestamps, trustMaterial) {
+    (0, certificate_1.verifySigningCertificateProfile)(leaf);
     let path = [];
     timestamps.forEach((timestamp) => {
-      path = (0, certificate_1.verifyCertificateChain)(timestamp, leaf, trustMaterial.certificateAuthorities);
+      path = (0, certificate_1.verifyCertificateChain)(timestamp, leaf, trustMaterial.certificateAuthorities, "code-signing");
     });
     return {
       scts: (0, sct_1.verifySCTs)(path[0], path[1], trustMaterial.ctlogs),
@@ -58539,7 +58702,7 @@ var require_policy2 = __commonJS(function(exports) {
   }
   function verifyOIDs(policyOIDs, signerOIDs = []) {
     for (const policyOID of policyOIDs) {
-      const match = signerOIDs.find((signerOID) => oidEquals(policyOID.oid?.id, signerOID.oid?.id) && policyOID.value.equals(signerOID.value));
+      const match = signerOIDs.find((signerOID) => oidEquals(policyOID.oid?.id, signerOID.oid?.id) && (policyOID.value.equals(signerOID.value) || isFulcioV2OID(policyOID.oid?.id) && encodeUTF8String(policyOID.value).equals(signerOID.value)));
       if (!match) {
         const oid = policyOID.oid?.id.join(".") ?? "<unknown>";
         throw new error_1.PolicyError({
@@ -58548,6 +58711,20 @@ var require_policy2 = __commonJS(function(exports) {
         });
       }
     }
+  }
+  function isFulcioV2OID(oid) {
+    const prefix = [1, 3, 6, 1, 4, 1, 57264, 1];
+    return oid !== undefined && oid.length === prefix.length + 1 && prefix.every((part, index) => oid[index] === part) && oid[8] >= 8 && oid[8] <= 22;
+  }
+  function encodeUTF8String(value) {
+    let length = value.length;
+    const lengthBytes = [];
+    while (length > 0) {
+      lengthBytes.unshift(length & 255);
+      length = Math.floor(length / 256);
+    }
+    const encodedLength = value.length < 128 ? Buffer.from([value.length]) : Buffer.from([128 | lengthBytes.length, ...lengthBytes]);
+    return Buffer.concat([Buffer.from([12]), encodedLength, value]);
   }
   function oidEquals(a, b) {
     if (a === undefined || b === undefined) {
@@ -58572,7 +58749,7 @@ var require_tsa3 = __commonJS(function(exports) {
       serialNumber: timestamp.signerSerialNumber,
       issuer: timestamp.signerIssuer
     });
-    const verified = timestampAuthorities.some((ca) => {
+    const verified = timestampAuthorities.find((ca) => {
       try {
         verifyTimestampForCA(timestamp, data, ca);
         return true;
@@ -58586,6 +58763,7 @@ var require_tsa3 = __commonJS(function(exports) {
         message: "timestamp could not be verified"
       });
     }
+    return verified;
   }
   function verifyTimestampForCA(timestamp, data, ca) {
     const [leaf, ...cas] = ca.certChain;
@@ -58595,7 +58773,8 @@ var require_tsa3 = __commonJS(function(exports) {
       new certificate_1.CertificateChainVerifier({
         untrustedCert: leaf,
         trustedCerts: cas,
-        timestamp: signingTime
+        timestamp: signingTime,
+        purpose: "timestamping"
       }).verify();
     } catch (e) {
       throw new error_1.VerificationError({
@@ -58617,10 +58796,10 @@ var require_timestamp4 = __commonJS(function(exports) {
   exports.getTLogTimestamp = getTLogTimestamp;
   var tsa_1 = require_tsa3();
   function getTSATimestamp(timestamp, data, timestampAuthorities) {
-    (0, tsa_1.verifyRFC3161Timestamp)(timestamp, data, timestampAuthorities);
+    const authority = (0, tsa_1.verifyRFC3161Timestamp)(timestamp, data, timestampAuthorities);
     return {
       type: "timestamp-authority",
-      logID: timestamp.signerSerialNumber,
+      uri: authority.uri || "",
       timestamp: timestamp.signingTime
     };
   }
@@ -58636,6 +58815,70 @@ var require_timestamp4 = __commonJS(function(exports) {
   }
 });
 
+// node_modules/@sigstore/verify/dist/tlog/key.js
+var require_key5 = __commonJS(function(exports) {
+  Object.defineProperty(exports, "__esModule", { value: true });
+  exports.verifyTLogKey = verifyTLogKey;
+  exports.rekorV1KeyToDER = rekorV1KeyToDER;
+  exports.rekorV2VerifierToDER = rekorV2VerifierToDER;
+  var core_1 = require_dist6();
+  var error_1 = require_error9();
+  var PEM_BLOCK = /[\r\n]*-----BEGIN ([A-Z0-9 ]+)-----\r?\n((?:[A-Za-z0-9+/=]+\r?\n)+)-----END \1-----/y;
+  var CERTIFICATE = "CERTIFICATE";
+  function verifyTLogKey(entryKey, signingKey) {
+    if (!entryKey || !compareKey(entryKey, signingKey)) {
+      throw new error_1.VerificationError({
+        code: "TLOG_BODY_ERROR",
+        message: "key mismatch"
+      });
+    }
+  }
+  function compareKey(entryKey, signingKey) {
+    switch (signingKey.$case) {
+      case "certificate":
+        return core_1.crypto.bufferEqual(entryKey, signingKey.certificate.root.toDER());
+      case "public-key":
+        try {
+          return core_1.crypto.createPublicKey(entryKey).equals(signingKey.key);
+        } catch {
+          return false;
+        }
+    }
+  }
+  function rekorV1KeyToDER(value) {
+    if (!value) {
+      return;
+    }
+    const text = Buffer.from(value, "base64").toString("utf8").trimEnd();
+    const blocks = [];
+    PEM_BLOCK.lastIndex = 0;
+    while (PEM_BLOCK.lastIndex < text.length) {
+      const match = PEM_BLOCK.exec(text);
+      if (!match) {
+        return;
+      }
+      blocks.push({
+        type: match[1],
+        der: Buffer.from(match[2].replace(/\s/g, ""), "base64")
+      });
+    }
+    if (blocks.length === 0 || blocks.length > 1 && blocks.some((b) => b.type !== CERTIFICATE)) {
+      return;
+    }
+    return blocks[0].der;
+  }
+  function rekorV2VerifierToDER(verifier) {
+    switch (verifier?.verifier?.$case) {
+      case "publicKey":
+        return verifier.verifier.publicKey.rawBytes;
+      case "x509Certificate":
+        return verifier.verifier.x509Certificate.rawBytes;
+      default:
+        return;
+    }
+  }
+});
+
 // node_modules/@sigstore/verify/dist/tlog/dsse.js
 var require_dsse5 = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
@@ -58643,11 +58886,12 @@ var require_dsse5 = __commonJS(function(exports) {
   exports.verifyDSSETLogBody = verifyDSSETLogBody;
   exports.verifyDSSETLogBodyV2 = verifyDSSETLogBodyV2;
   var error_1 = require_error9();
+  var key_1 = require_key5();
   exports.DSSE_API_VERSION_V1 = "0.0.1";
-  function verifyDSSETLogBody(tlogEntry, content) {
+  function verifyDSSETLogBody(tlogEntry, content, signingKey) {
     switch (tlogEntry.apiVersion) {
       case exports.DSSE_API_VERSION_V1:
-        return verifyDSSE001TLogBody(tlogEntry, content);
+        return verifyDSSE001TLogBody(tlogEntry, content, signingKey);
       default:
         throw new error_1.VerificationError({
           code: "TLOG_BODY_ERROR",
@@ -58655,7 +58899,7 @@ var require_dsse5 = __commonJS(function(exports) {
         });
     }
   }
-  function verifyDSSETLogBodyV2(tlogEntry, content) {
+  function verifyDSSETLogBodyV2(tlogEntry, content, signingKey) {
     const spec = tlogEntry.spec?.spec;
     if (!spec) {
       throw new error_1.VerificationError({
@@ -58665,7 +58909,7 @@ var require_dsse5 = __commonJS(function(exports) {
     }
     switch (spec.$case) {
       case "dsseV002":
-        return verifyDSSE002TLogBody(spec.dsseV002, content);
+        return verifyDSSE002TLogBody(spec.dsseV002, content, signingKey);
       default:
         throw new error_1.VerificationError({
           code: "TLOG_BODY_ERROR",
@@ -58673,7 +58917,7 @@ var require_dsse5 = __commonJS(function(exports) {
         });
     }
   }
-  function verifyDSSE001TLogBody(tlogEntry, content) {
+  function verifyDSSE001TLogBody(tlogEntry, content, signingKey) {
     if (tlogEntry.spec.signatures?.length !== 1) {
       throw new error_1.VerificationError({
         code: "TLOG_BODY_ERROR",
@@ -58693,8 +58937,9 @@ var require_dsse5 = __commonJS(function(exports) {
         message: "DSSE payload hash mismatch"
       });
     }
+    (0, key_1.verifyTLogKey)((0, key_1.rekorV1KeyToDER)(tlogEntry.spec.signatures[0].verifier), signingKey);
   }
-  function verifyDSSE002TLogBody(spec, content) {
+  function verifyDSSE002TLogBody(spec, content, signingKey) {
     if (spec.signatures?.length !== 1) {
       throw new error_1.VerificationError({
         code: "TLOG_BODY_ERROR",
@@ -58714,6 +58959,7 @@ var require_dsse5 = __commonJS(function(exports) {
         message: "DSSE payload hash mismatch"
       });
     }
+    (0, key_1.verifyTLogKey)((0, key_1.rekorV2VerifierToDER)(spec.signatures[0].verifier), signingKey);
   }
 });
 
@@ -58724,11 +58970,12 @@ var require_hashedrekord2 = __commonJS(function(exports) {
   exports.verifyHashedRekordTLogBody = verifyHashedRekordTLogBody;
   exports.verifyHashedRekordTLogBodyV2 = verifyHashedRekordTLogBodyV2;
   var error_1 = require_error9();
+  var key_1 = require_key5();
   exports.HASHEDREKORD_API_VERSION_V1 = "0.0.1";
-  function verifyHashedRekordTLogBody(tlogEntry, content) {
+  function verifyHashedRekordTLogBody(tlogEntry, content, signingKey) {
     switch (tlogEntry.apiVersion) {
       case exports.HASHEDREKORD_API_VERSION_V1:
-        return verifyHashedrekord001TLogBody(tlogEntry, content);
+        return verifyHashedrekord001TLogBody(tlogEntry, content, signingKey);
       default:
         throw new error_1.VerificationError({
           code: "TLOG_BODY_ERROR",
@@ -58736,7 +58983,7 @@ var require_hashedrekord2 = __commonJS(function(exports) {
         });
     }
   }
-  function verifyHashedRekordTLogBodyV2(tlogEntry, content) {
+  function verifyHashedRekordTLogBodyV2(tlogEntry, content, signingKey) {
     const spec = tlogEntry.spec?.spec;
     if (!spec) {
       throw new error_1.VerificationError({
@@ -58746,7 +58993,7 @@ var require_hashedrekord2 = __commonJS(function(exports) {
     }
     switch (spec.$case) {
       case "hashedRekordV002":
-        return verifyHashedrekord002TLogBody(spec.hashedRekordV002, content);
+        return verifyHashedrekord002TLogBody(spec.hashedRekordV002, content, signingKey);
       default:
         throw new error_1.VerificationError({
           code: "TLOG_BODY_ERROR",
@@ -58754,7 +59001,7 @@ var require_hashedrekord2 = __commonJS(function(exports) {
         });
     }
   }
-  function verifyHashedrekord001TLogBody(tlogEntry, content) {
+  function verifyHashedrekord001TLogBody(tlogEntry, content, signingKey) {
     const tlogSig = tlogEntry.spec.signature.content || "";
     if (!content.compareSignature(Buffer.from(tlogSig, "base64"))) {
       throw new error_1.VerificationError({
@@ -58769,8 +59016,9 @@ var require_hashedrekord2 = __commonJS(function(exports) {
         message: "digest mismatch"
       });
     }
+    (0, key_1.verifyTLogKey)((0, key_1.rekorV1KeyToDER)(tlogEntry.spec.signature.publicKey?.content), signingKey);
   }
-  function verifyHashedrekord002TLogBody(spec, content) {
+  function verifyHashedrekord002TLogBody(spec, content, signingKey) {
     const tlogSig = spec.signature?.content || Buffer.from("");
     if (!content.compareSignature(tlogSig)) {
       throw new error_1.VerificationError({
@@ -58785,6 +59033,7 @@ var require_hashedrekord2 = __commonJS(function(exports) {
         message: "digest mismatch"
       });
     }
+    (0, key_1.verifyTLogKey)((0, key_1.rekorV2VerifierToDER)(spec.signature?.verifier), signingKey);
   }
 });
 
@@ -58793,10 +59042,11 @@ var require_intoto = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.verifyIntotoTLogBody = verifyIntotoTLogBody;
   var error_1 = require_error9();
-  function verifyIntotoTLogBody(tlogEntry, content) {
+  var key_1 = require_key5();
+  function verifyIntotoTLogBody(tlogEntry, content, signingKey) {
     switch (tlogEntry.apiVersion) {
       case "0.0.2":
-        return verifyIntoto002TLogBody(tlogEntry, content);
+        return verifyIntoto002TLogBody(tlogEntry, content, signingKey);
       default:
         throw new error_1.VerificationError({
           code: "TLOG_BODY_ERROR",
@@ -58804,7 +59054,7 @@ var require_intoto = __commonJS(function(exports) {
         });
     }
   }
-  function verifyIntoto002TLogBody(tlogEntry, content) {
+  function verifyIntoto002TLogBody(tlogEntry, content, signingKey) {
     if (tlogEntry.spec.content.envelope.signatures?.length !== 1) {
       throw new error_1.VerificationError({
         code: "TLOG_BODY_ERROR",
@@ -58825,6 +59075,7 @@ var require_intoto = __commonJS(function(exports) {
         message: "DSSE payload hash mismatch"
       });
     }
+    (0, key_1.verifyTLogKey)((0, key_1.rekorV1KeyToDER)(tlogEntry.spec.content.envelope.signatures[0].publicKey), signingKey);
   }
   function base64Decode(str) {
     return Buffer.from(str, "base64").toString("utf-8");
@@ -58842,6 +59093,7 @@ var require_checkpoint = __commonJS(function(exports) {
 
 `;
   var SIGNATURE_REGEX = /\u2014 (\S+) (\S+)\n/g;
+  var MAX_CHECKPOINT_SIGNATURES = 100;
   function verifyCheckpoint(entry, tlogs) {
     const inclusionProof = entry.inclusionProof;
     const signedNote = SignedNote.fromString(inclusionProof.checkpoint.envelope);
@@ -58856,13 +59108,18 @@ var require_checkpoint = __commonJS(function(exports) {
   }
   function verifySignedNote(signedNote, tlogs) {
     const data = Buffer.from(signedNote.note, "utf-8");
-    return signedNote.signatures.some((signature) => {
+    const checked = new Set;
+    for (const signature of signedNote.signatures) {
       const tlog = tlogs.find((tlog) => core_1.crypto.bufferEqual(tlog.logID.subarray(0, 4), signature.keyHint) && tlog.baseURL.includes(signature.name));
-      if (!tlog) {
+      if (!tlog || checked.has(tlog)) {
+        continue;
+      }
+      if (!core_1.crypto.verify(data, tlog.publicKey, signature.signature)) {
         return false;
       }
-      return core_1.crypto.verify(data, tlog.publicKey, signature.signature);
-    });
+      checked.add(tlog);
+    }
+    return checked.size > 0;
   }
 
   class SignedNote {
@@ -58882,9 +59139,14 @@ var require_checkpoint = __commonJS(function(exports) {
       const split = envelope.indexOf(CHECKPOINT_SEPARATOR);
       const header = envelope.slice(0, split + 1);
       const data = envelope.slice(split + CHECKPOINT_SEPARATOR.length);
-      const matches = data.matchAll(SIGNATURE_REGEX);
-      const signatures = Array.from(matches, (match) => {
-        const [, name, signature] = match;
+      const signatures = [];
+      for (const [, name, signature] of data.matchAll(SIGNATURE_REGEX)) {
+        if (signatures.length >= MAX_CHECKPOINT_SIGNATURES) {
+          throw new error_1.VerificationError({
+            code: "TLOG_INCLUSION_PROOF_ERROR",
+            message: "too many checkpoint signatures"
+          });
+        }
         const sigBytes = Buffer.from(signature, "base64");
         if (sigBytes.length < 5) {
           throw new error_1.VerificationError({
@@ -58892,12 +59154,12 @@ var require_checkpoint = __commonJS(function(exports) {
             message: "malformed checkpoint signature"
           });
         }
-        return {
+        signatures.push({
           name,
           keyHint: sigBytes.subarray(0, 4),
           signature: sigBytes.subarray(4)
-        };
-      });
+        });
+      }
       if (signatures.length === 0) {
         throw new error_1.VerificationError({
           code: "TLOG_INCLUSION_PROOF_ERROR",
@@ -59076,7 +59338,7 @@ var require_tlog2 = __commonJS(function(exports) {
   var checkpoint_1 = require_checkpoint();
   var merkle_1 = require_merkle();
   var set_1 = require_set();
-  function verifyTLogBody(entry, sigContent) {
+  function verifyTLogBody(entry, sigContent, signingKey) {
     const { kind, version } = entry.kindVersion;
     let body;
     try {
@@ -59096,19 +59358,19 @@ var require_tlog2 = __commonJS(function(exports) {
     switch (kind) {
       case "dsse":
         if (version == dsse_1.DSSE_API_VERSION_V1) {
-          return (0, dsse_1.verifyDSSETLogBody)(body, sigContent);
+          return (0, dsse_1.verifyDSSETLogBody)(body, sigContent, signingKey);
         } else {
           const entryRekorV2 = v2_1.Entry.fromJSON(body);
-          return (0, dsse_1.verifyDSSETLogBodyV2)(entryRekorV2, sigContent);
+          return (0, dsse_1.verifyDSSETLogBodyV2)(entryRekorV2, sigContent, signingKey);
         }
       case "intoto":
-        return (0, intoto_1.verifyIntotoTLogBody)(body, sigContent);
+        return (0, intoto_1.verifyIntotoTLogBody)(body, sigContent, signingKey);
       case "hashedrekord":
         if (version == hashedrekord_1.HASHEDREKORD_API_VERSION_V1) {
-          return (0, hashedrekord_1.verifyHashedRekordTLogBody)(body, sigContent);
+          return (0, hashedrekord_1.verifyHashedRekordTLogBody)(body, sigContent, signingKey);
         } else {
           const entryRekorV2 = v2_1.Entry.fromJSON(body);
-          return (0, hashedrekord_1.verifyHashedRekordTLogBodyV2)(entryRekorV2, sigContent);
+          return (0, hashedrekord_1.verifyHashedRekordTLogBodyV2)(entryRekorV2, sigContent, signingKey);
         }
       default:
         throw new error_1.VerificationError({
@@ -59155,6 +59417,8 @@ var require_verifier2 = __commonJS(function(exports) {
   var policy_1 = require_policy2();
   var timestamp_1 = require_timestamp4();
   var tlog_1 = require_tlog2();
+  var MAX_TLOG_ENTRIES = 32;
+  var MAX_TSA_TIMESTAMPS = 32;
 
   class Verifier {
     trustMaterial;
@@ -59169,14 +59433,37 @@ var require_verifier2 = __commonJS(function(exports) {
       };
     }
     verify(entity, policy) {
+      this.verifyLimits(entity);
       const timestamps = this.verifyTimestamps(entity);
       const signer = this.verifySigningKey(entity, timestamps);
-      this.verifyTLogs(entity);
+      this.verifyTLogs(entity, signer);
       this.verifySignature(entity, signer);
       if (policy) {
         this.verifyPolicy(policy, signer.identity || {});
       }
       return signer;
+    }
+    verifyLimits({ tlogEntries, timestamps }) {
+      const tlogTimestamps = timestamps.filter((t) => t.$case === "transparency-log");
+      if (tlogEntries.length > MAX_TLOG_ENTRIES || tlogTimestamps.length > MAX_TLOG_ENTRIES) {
+        throw new error_1.VerificationError({
+          code: "TLOG_ERROR",
+          message: `too many tlog entries (max ${MAX_TLOG_ENTRIES})`
+        });
+      }
+      const tsaTimestamps = timestamps.flatMap((t) => t.$case === "timestamp-authority" ? [t.timestamp] : []);
+      if (tsaTimestamps.length > MAX_TSA_TIMESTAMPS) {
+        throw new error_1.VerificationError({
+          code: "TIMESTAMP_ERROR",
+          message: `too many signed timestamps (max ${MAX_TSA_TIMESTAMPS})`
+        });
+      }
+      if (containsDupes(tsaTimestamps.map((t) => t.root.toDER()))) {
+        throw new error_1.VerificationError({
+          code: "TIMESTAMP_ERROR",
+          message: "duplicate timestamp"
+        });
+      }
     }
     verifyTimestamps(entity) {
       const timestamps = [];
@@ -59200,10 +59487,19 @@ var require_verifier2 = __commonJS(function(exports) {
           message: "duplicate timestamp"
         });
       }
-      if (timestamps.length < this.options.timestampThreshold) {
+      const distinctTimestamps = timestamps.filter((timestamp, index) => !timestamps.slice(0, index).some((other) => {
+        if (timestamp.type === "timestamp-authority" && other.type === "timestamp-authority") {
+          return timestamp.uri === other.uri;
+        }
+        if (timestamp.type === "transparency-log" && other.type === "transparency-log") {
+          return timestamp.logID.equals(other.logID);
+        }
+        return false;
+      }));
+      if (distinctTimestamps.length < this.options.timestampThreshold) {
         throw new error_1.VerificationError({
           code: "TIMESTAMP_ERROR",
-          message: `expected ${this.options.timestampThreshold} timestamps, got ${timestamps.length}`
+          message: `expected ${this.options.timestampThreshold} timestamps, got ${distinctTimestamps.length}`
         });
       }
       return timestamps.map((t) => t.timestamp);
@@ -59231,22 +59527,22 @@ var require_verifier2 = __commonJS(function(exports) {
         }
       }
     }
-    verifyTLogs({ signature: content, tlogEntries }) {
-      const entryIDs = [];
-      tlogEntries.forEach((entry) => {
-        (0, tlog_1.verifyTLogInclusion)(entry, this.trustMaterial.tlogs);
-        (0, tlog_1.verifyTLogBody)(entry, content);
-        entryIDs.push({
-          logID: entry.logId.keyId,
-          body: entry.canonicalizedBody
-        });
-      });
+    verifyTLogs({ signature: content, key, tlogEntries }, signer) {
+      const entryIDs = tlogEntries.map((entry) => ({
+        logID: entry.logId.keyId,
+        body: entry.canonicalizedBody
+      }));
+      const signingKey = key.$case === "certificate" ? { $case: "certificate", certificate: key.certificate } : { $case: "public-key", key: signer.key };
       if (containsDupes(entryIDs)) {
         throw new error_1.VerificationError({
           code: "TLOG_ERROR",
           message: "duplicate tlog entry"
         });
       }
+      tlogEntries.forEach((entry) => {
+        (0, tlog_1.verifyTLogInclusion)(entry, this.trustMaterial.tlogs);
+        (0, tlog_1.verifyTLogBody)(entry, content, signingKey);
+      });
       if (entryIDs.length < this.options.tlogThreshold) {
         throw new error_1.VerificationError({
           code: "TLOG_ERROR",
@@ -100706,5 +101002,5 @@ export {
   run
 };
 
-//# debugId=CD84388CE150275364756E2164756E21
+//# debugId=4C465467E431A65664756E2164756E21
 //# sourceMappingURL=index.js.map
