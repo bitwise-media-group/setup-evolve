@@ -55000,8 +55000,9 @@ var require_commonjs9 = __commonJS(function(exports) {
           return false;
       } else if (c === "[") {
         const close = classEnd(pattern, i);
-        if (close !== -1)
-          i = close;
+        if (close === -1)
+          return false;
+        i = close;
       } else if ("+@!?*".includes(c) && pattern.charAt(i + 1) === "(") {
         depth++;
         i++;
@@ -101023,5 +101024,5 @@ export {
   run
 };
 
-//# debugId=07B34EA6D8F2B88C64756E2164756E21
+//# debugId=2E0B78806B726EA364756E2164756E21
 //# sourceMappingURL=index.js.map
