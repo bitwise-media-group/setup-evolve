@@ -11,7 +11,7 @@
         "@actions/io": "3.0.2",
         "@actions/tool-cache": "4.0.0",
         "semver": "7.8.6",
-        "sigstore": "5.0.2",
+        "sigstore": "5.0.3",
         "snappyjs": "0.7.0",
       },
       "devDependencies": {
@@ -225,7 +225,7 @@
 
     "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
-    "sigstore": ["sigstore@5.0.2", "", { "dependencies": { "@sigstore/bundle": "^5.0.1", "@sigstore/core": "^4.0.0", "@sigstore/protobuf-specs": "^0.5.2", "@sigstore/sign": "^5.1.2", "@sigstore/tuf": "^5.0.1", "@sigstore/verify": "^4.1.5" } }, "sha512-Q3cCANTpChbGf0PeBuQpwGE/jyko+Z0GWOj0Mr+u04lfTFbBVwukKgUDhd+mchuGLvIUg+yMokgFaBnj71V6rg=="],
+    "sigstore": ["sigstore@5.0.3", "", { "dependencies": { "@sigstore/bundle": "^5.0.1", "@sigstore/core": "^4.0.2", "@sigstore/protobuf-specs": "^0.5.2", "@sigstore/sign": "^5.1.3", "@sigstore/tuf": "^5.0.1", "@sigstore/verify": "^4.1.5" } }, "sha512-L1cD6hfC2vz35RMJuPSId0aT57bYALJ7G+/643hb2IU84p5TZSrb6wcv//yyysF493GQRdlg8xA8HcORU5oSRA=="],
 
     "smart-buffer": ["smart-buffer@4.2.0", "", {}, "sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg=="],
 
