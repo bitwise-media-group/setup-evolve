@@ -29182,7 +29182,7 @@ var require_oidc = __commonJS(function(exports) {
 var require_package2 = __commonJS(function(exports, module) {
   module.exports = {
     name: "@sigstore/sign",
-    version: "5.1.2",
+    version: "5.1.3",
     description: "Sigstore signing library",
     main: "dist/index.js",
     types: "dist/index.d.ts",
@@ -29216,7 +29216,7 @@ var require_package2 = __commonJS(function(exports, module) {
     dependencies: {
       "@gar/promise-retry": "^1.0.2",
       "@sigstore/bundle": "^5.0.1",
-      "@sigstore/core": "^4.0.0",
+      "@sigstore/core": "^4.0.2",
       "@sigstore/protobuf-specs": "^0.5.2",
       "make-fetch-happen": "^16.0.2",
       "proc-log": "^7.0.0"
@@ -101049,5 +101049,5 @@ export {
   run
 };
 
-//# debugId=2BC7937399A557E064756E2164756E21
+//# debugId=A4AF09CAE74AD72C64756E2164756E21
 //# sourceMappingURL=index.js.map
