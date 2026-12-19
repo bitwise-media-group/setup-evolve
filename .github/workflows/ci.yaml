@@ -39,7 +39,7 @@ jobs:
       # The same mise and bun the reusable ci job runs (the toolchain's pin), but only
       # bun: the integration suite needs nothing else. Its own cache prefix keeps this
       # bun-only install from being restored as the ci job's full toolset.
-      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: v2026.12.9
           # sha256 of the linux-x64 mise binary for the version above, from the release's
