@@ -53498,22 +53498,67 @@ var require_commonjs7 = __commonJS(function(exports) {
     }
     return false;
   }
-  function hasTopLevelSeq(body) {
+  var numericSequencePattern = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/;
+  var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/;
+  function scanLiteralBody(body, maxInnerDepth, budget) {
     if (body.indexOf("..") === -1) {
-      return false;
+      return "none";
     }
-    let depth = 0;
+    budget.remaining -= body.length;
+    if (budget.remaining < 0) {
+      return "none";
+    }
+    const frames = [];
+    let hasNested = false;
     for (let i = 0;i < body.length; i++) {
       const c = body.charCodeAt(i);
       if (c === 123) {
-        depth++;
+        const top = frames[frames.length - 1];
+        if (top) {
+          top.hasChild = true;
+        }
+        frames.push({
+          start: i,
+          dollar: i > 0 && body.charCodeAt(i - 1) === 36,
+          hasChild: false,
+          hasSeqDots: false,
+          hasValid: false
+        });
       } else if (c === 125) {
-        depth--;
-      } else if (depth === 0 && c === 46 && body.charCodeAt(i + 1) === 46 && i + 2 < body.length && !body.startsWith(escRewrittenClose, i + 2)) {
-        return true;
+        const frame = frames.pop();
+        if (!frame) {
+          continue;
+        }
+        const frameDepth = frames.length + 1;
+        let expands = false;
+        if (!frame.dollar) {
+          if (frame.hasChild) {
+            expands = !frame.hasSeqDots && frame.hasValid;
+          } else if (frame.hasSeqDots && frameDepth <= maxInnerDepth) {
+            const inner = body.slice(frame.start + 1, i);
+            expands = numericSequencePattern.test(inner) || alphaSequencePattern.test(inner);
+          }
+        }
+        if (expands) {
+          const parent = frames[frames.length - 1];
+          if (parent) {
+            parent.hasValid = true;
+          } else {
+            hasNested = true;
+          }
+        }
+      } else if (c === 46 && body.charCodeAt(i + 1) === 46) {
+        const top = frames[frames.length - 1];
+        if (!top) {
+          if (i + 2 < body.length && !body.startsWith(escRewrittenClose, i + 2)) {
+            return "topLevelSeq";
+          }
+        } else if (body.charCodeAt(i + 2) !== 125 && !body.startsWith(escRewrittenClose, i + 2)) {
+          top.hasSeqDots = true;
+        }
       }
     }
-    return false;
+    return hasNested ? "nestedSeq" : "none";
   }
   function runsPast(str, budget) {
     const limit = Math.min(str.length, budget.remaining + 1);
@@ -53712,12 +53757,16 @@ var require_commonjs7 = __commonJS(function(exports) {
         masked = masked.slice(m.end + 1);
         continue;
       }
-      const isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
-      const isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(m.body);
+      const isNumericSequence = numericSequencePattern.test(m.body);
+      const isAlphaSequence = alphaSequencePattern.test(m.body);
       const isSequence = isNumericSequence || isAlphaSequence;
       const isOptions = m.body.indexOf(",") >= 0;
       if (!isSequence && !isOptions) {
-        if (m.post.length && !hasTopLevelSeq(m.body)) {
+        const bodyInfo = scanLiteralBody(m.body, maxDepth - depth, budget);
+        if (budget.remaining < 0) {
+          return literal();
+        }
+        if (m.post.length && bodyInfo !== "topLevelSeq") {
           if (!noCommaSet && rewrites < maxRewrites) {
             if (commaSetFollows(m.post, budget)) {
               rewrites++;
@@ -53746,6 +53795,24 @@ var require_commonjs7 = __commonJS(function(exports) {
             }
             noRunsPast = true;
           }
+        }
+        if (bodyInfo === "nestedSeq") {
+          const inner = expand_(m.body, max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false);
+          if (budget.remaining < 0) {
+            return literal();
+          }
+          pending = "";
+          firstGroup = false;
+          const next = combine(acc, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget);
+          if (budget.remaining < 0) {
+            return literal();
+          }
+          acc = next;
+          if (!m.post.length)
+            break;
+          str = m.post;
+          masked = masked.slice(m.end + 1);
+          continue;
         }
         firstGroup = false;
         pending = pre + "{" + m.body + "}";
@@ -62698,22 +62765,67 @@ function commaSetFollows(str, budget) {
   }
   return false;
 }
-function hasTopLevelSeq(body) {
+var numericSequencePattern = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/;
+var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/;
+function scanLiteralBody(body, maxInnerDepth, budget) {
   if (body.indexOf("..") === -1) {
-    return false;
+    return "none";
   }
-  let depth = 0;
+  budget.remaining -= body.length;
+  if (budget.remaining < 0) {
+    return "none";
+  }
+  const frames = [];
+  let hasNested = false;
   for (let i = 0;i < body.length; i++) {
     const c = body.charCodeAt(i);
     if (c === 123) {
-      depth++;
+      const top = frames[frames.length - 1];
+      if (top) {
+        top.hasChild = true;
+      }
+      frames.push({
+        start: i,
+        dollar: i > 0 && body.charCodeAt(i - 1) === 36,
+        hasChild: false,
+        hasSeqDots: false,
+        hasValid: false
+      });
     } else if (c === 125) {
-      depth--;
-    } else if (depth === 0 && c === 46 && body.charCodeAt(i + 1) === 46 && i + 2 < body.length && !body.startsWith(escRewrittenClose, i + 2)) {
-      return true;
+      const frame = frames.pop();
+      if (!frame) {
+        continue;
+      }
+      const frameDepth = frames.length + 1;
+      let expands = false;
+      if (!frame.dollar) {
+        if (frame.hasChild) {
+          expands = !frame.hasSeqDots && frame.hasValid;
+        } else if (frame.hasSeqDots && frameDepth <= maxInnerDepth) {
+          const inner = body.slice(frame.start + 1, i);
+          expands = numericSequencePattern.test(inner) || alphaSequencePattern.test(inner);
+        }
+      }
+      if (expands) {
+        const parent = frames[frames.length - 1];
+        if (parent) {
+          parent.hasValid = true;
+        } else {
+          hasNested = true;
+        }
+      }
+    } else if (c === 46 && body.charCodeAt(i + 1) === 46) {
+      const top = frames[frames.length - 1];
+      if (!top) {
+        if (i + 2 < body.length && !body.startsWith(escRewrittenClose, i + 2)) {
+          return "topLevelSeq";
+        }
+      } else if (body.charCodeAt(i + 2) !== 125 && !body.startsWith(escRewrittenClose, i + 2)) {
+        top.hasSeqDots = true;
+      }
     }
   }
-  return false;
+  return hasNested ? "nestedSeq" : "none";
 }
 function runsPast(str, budget) {
   const limit = Math.min(str.length, budget.remaining + 1);
@@ -62912,12 +63024,16 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
       masked = masked.slice(m.end + 1);
       continue;
     }
-    const isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
-    const isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(m.body);
+    const isNumericSequence = numericSequencePattern.test(m.body);
+    const isAlphaSequence = alphaSequencePattern.test(m.body);
     const isSequence = isNumericSequence || isAlphaSequence;
     const isOptions = m.body.indexOf(",") >= 0;
     if (!isSequence && !isOptions) {
-      if (m.post.length && !hasTopLevelSeq(m.body)) {
+      const bodyInfo = scanLiteralBody(m.body, maxDepth - depth, budget);
+      if (budget.remaining < 0) {
+        return literal();
+      }
+      if (m.post.length && bodyInfo !== "topLevelSeq") {
         if (!noCommaSet && rewrites < maxRewrites) {
           if (commaSetFollows(m.post, budget)) {
             rewrites++;
@@ -62946,6 +63062,24 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
           }
           noRunsPast = true;
         }
+      }
+      if (bodyInfo === "nestedSeq") {
+        const inner = expand_(m.body, max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false);
+        if (budget.remaining < 0) {
+          return literal();
+        }
+        pending = "";
+        firstGroup = false;
+        const next = combine(acc, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget);
+        if (budget.remaining < 0) {
+          return literal();
+        }
+        acc = next;
+        if (!m.post.length)
+          break;
+        str = m.post;
+        masked = masked.slice(m.end + 1);
+        continue;
       }
       firstGroup = false;
       pending = pre + "{" + m.body + "}";
@@ -101049,5 +101183,5 @@ export {
   run
 };
 
-//# debugId=A4AF09CAE74AD72C64756E2164756E21
+//# debugId=245266D5C812504364756E2164756E21
 //# sourceMappingURL=index.js.map
