@@ -53399,12 +53399,12 @@ var require_commonjs7 = __commonJS(function(exports) {
   exports.expand = expand;
   exports.default = expand;
   var balanced_match_1 = require_commonjs6();
-  var escSlash = "\x00SLASH" + Math.random().toFixed(16) + "\x00";
-  var escOpen = "\x00OPEN" + Math.random().toFixed(16) + "\x00";
-  var escClose = "\x00CLOSE" + Math.random().toFixed(16) + "\x00";
-  var escComma = "\x00COMMA" + Math.random().toFixed(16) + "\x00";
-  var escPeriod = "\x00PERIOD" + Math.random().toFixed(16) + "\x00";
-  var escRewrittenClose = "\x00RCLOS" + Math.random().toFixed(16) + "\x00";
+  var escSlash = "\x00SLASH" + Math.random().toFixed(16) + "\x01";
+  var escOpen = "\x00OPEN" + Math.random().toFixed(16) + "\x01";
+  var escClose = "\x00CLOSE" + Math.random().toFixed(16) + "\x01";
+  var escComma = "\x00COMMA" + Math.random().toFixed(16) + "\x01";
+  var escPeriod = "\x00PERIOD" + Math.random().toFixed(16) + "\x01";
+  var escRewrittenClose = "\x00RCLOS" + Math.random().toFixed(16) + "\x01";
   var escSlashPattern = new RegExp(escSlash, "g");
   var escOpenPattern = new RegExp(escOpen, "g");
   var escClosePattern = new RegExp(escClose, "g");
@@ -53441,6 +53441,9 @@ var require_commonjs7 = __commonJS(function(exports) {
     for (let i = 0;i < items.length; i++) {
       target.push(items[i]);
     }
+  }
+  function unescapedLength(str, budget) {
+    return budget.escaped || budget.rewrote ? unescapeBraces(str).length : str.length;
   }
   function balancedWithBudget(str, masked, budget) {
     if (budget.remaining < 0) {
@@ -53498,8 +53501,8 @@ var require_commonjs7 = __commonJS(function(exports) {
     }
     return false;
   }
-  var numericSequencePattern = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/;
-  var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/;
+  var numericSequencePattern = /^[-+]?\d+\.\.[-+]?\d+(?:\.\.[-+]?\d+)?$/;
+  var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.[-+]?\d+)?$/;
   function scanLiteralBody(body, maxInnerDepth, budget) {
     if (body.indexOf("..") === -1) {
       return "none";
@@ -53627,7 +53630,11 @@ var require_commonjs7 = __commonJS(function(exports) {
       str = "\\{\\}" + str.slice(2);
     }
     const escaped = escapeBraces(str);
-    const budget = { remaining: maxSteps, rewrote: false };
+    const budget = {
+      remaining: maxSteps,
+      rewrote: false,
+      escaped: escaped !== str
+    };
     const out = expand_(escaped, max, maxLength, maxDepth, 0, maxRewrites, budget, true);
     if (escaped === str && !budget.rewrote) {
       return out;
@@ -53646,27 +53653,38 @@ var require_commonjs7 = __commonJS(function(exports) {
   function gte(i, y) {
     return i >= y;
   }
-  function combine(acc, pre, values, max, maxLength, dropEmpties, budget) {
+  function combine(acc, accLengths, pre, values, max, maxLength, dropEmpties, budget, lengths = []) {
     const out = [];
     let length = 0;
     let nonEmpty;
+    const measure = budget.escaped || budget.rewrote;
+    const preLength = unescapedLength(pre, budget);
+    const valueLengths = [];
+    const nonEmptyLengths = [];
     outer:
       for (let a = 0;a < acc.length; a++) {
         const prefix = acc[a] + pre;
+        const prefixLength = measure ? (accLengths[a] ?? acc[a].length) + preLength : prefix.length;
         let vs = values;
+        let vLengths = valueLengths;
         if (dropEmpties && !prefix) {
           if (!nonEmpty)
             nonEmpty = values.filter((v) => v);
           vs = nonEmpty;
+          vLengths = nonEmptyLengths;
         }
         for (let v = 0;v < vs.length; v++) {
           if (out.length >= max)
             break outer;
-          const expansion = prefix + vs[v];
-          if (length + expansion.length > maxLength)
+          const value = vs[v];
+          const valueLength = measure ? vLengths[v] ??= unescapeBraces(value).length : value.length;
+          const expansionLength = prefixLength + valueLength;
+          if (length + expansionLength > maxLength)
             break outer;
-          out.push(expansion);
-          length += expansion.length;
+          out.push(prefix + value);
+          if (measure)
+            lengths.push(expansionLength);
+          length += expansionLength;
         }
       }
     budget.remaining -= out.length;
@@ -53729,6 +53747,7 @@ var require_commonjs7 = __commonJS(function(exports) {
       return [str];
     }
     let acc = [""];
+    let accLengths = [];
     let rewrites = 0;
     let dropEmpties = false;
     let firstGroup = true;
@@ -53740,16 +53759,18 @@ var require_commonjs7 = __commonJS(function(exports) {
       const m = balancedWithBudget(str, masked, budget);
       if (!m) {
         const tail = pending + str;
-        return combine(acc, tail, [""], max, maxLength, dropEmpties, budget);
+        return combine(acc, accLengths, tail, [""], max, maxLength, dropEmpties, budget);
       }
       if (m.unmatched) {
         masked = maskUnmatchedOpens(masked, budget);
       }
       const pre = pending + m.pre;
-      const literal = () => combine(acc, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties, budget);
+      const literal = () => combine(acc, accLengths, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties, budget);
       if (/\$$/.test(m.pre)) {
         pending = "";
-        acc = combine(acc, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length, budget);
+        const lengths = [];
+        acc = combine(acc, accLengths, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+        accLengths = lengths;
         firstGroup = false;
         if (!m.post.length)
           break;
@@ -53803,11 +53824,13 @@ var require_commonjs7 = __commonJS(function(exports) {
           }
           pending = "";
           firstGroup = false;
-          const next = combine(acc, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget);
+          const lengths = [];
+          const next = combine(acc, accLengths, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget, lengths);
           if (budget.remaining < 0) {
             return literal();
           }
           acc = next;
+          accLengths = lengths;
           if (!m.post.length)
             break;
           str = m.post;
@@ -53842,11 +53865,13 @@ var require_commonjs7 = __commonJS(function(exports) {
             return literal();
           }
           if (n.length === 1) {
-            const next = combine(acc, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length, budget);
+            const lengths = [];
+            const next = combine(acc, accLengths, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
             if (budget.remaining < 0) {
               return literal();
             }
             acc = next;
+            accLengths = lengths;
             if (!m.post.length)
               break;
             str = m.post;
@@ -53872,19 +53897,22 @@ var require_commonjs7 = __commonJS(function(exports) {
               const v = expanded[k];
               if (dropsEmpties && !v)
                 continue;
-              if (values.length >= max || valuesLength + v.length > maxLength) {
+              const vLength = unescapedLength(v, budget);
+              if (values.length >= max || valuesLength + vLength > maxLength) {
                 break outer;
               }
               values.push(v);
-              valuesLength += v.length;
+              valuesLength += vLength;
             }
           }
       }
-      const next = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length, budget);
+      const lengths = [];
+      const next = combine(acc, accLengths, pre, values, max, maxLength, dropEmpties && !m.post.length, budget, lengths);
       if (budget.remaining < 0) {
         return literal();
       }
       acc = next;
+      accLengths = lengths;
       if (!m.post.length)
         break;
       str = m.post;
@@ -62666,12 +62694,12 @@ var range = (a, b, str) => {
 };
 
 // node_modules/brace-expansion/dist/esm/index.js
-var escSlash = "\x00SLASH" + Math.random().toFixed(16) + "\x00";
-var escOpen = "\x00OPEN" + Math.random().toFixed(16) + "\x00";
-var escClose = "\x00CLOSE" + Math.random().toFixed(16) + "\x00";
-var escComma = "\x00COMMA" + Math.random().toFixed(16) + "\x00";
-var escPeriod = "\x00PERIOD" + Math.random().toFixed(16) + "\x00";
-var escRewrittenClose = "\x00RCLOS" + Math.random().toFixed(16) + "\x00";
+var escSlash = "\x00SLASH" + Math.random().toFixed(16) + "\x01";
+var escOpen = "\x00OPEN" + Math.random().toFixed(16) + "\x01";
+var escClose = "\x00CLOSE" + Math.random().toFixed(16) + "\x01";
+var escComma = "\x00COMMA" + Math.random().toFixed(16) + "\x01";
+var escPeriod = "\x00PERIOD" + Math.random().toFixed(16) + "\x01";
+var escRewrittenClose = "\x00RCLOS" + Math.random().toFixed(16) + "\x01";
 var escSlashPattern = new RegExp(escSlash, "g");
 var escOpenPattern = new RegExp(escOpen, "g");
 var escClosePattern = new RegExp(escClose, "g");
@@ -62708,6 +62736,9 @@ function pushAll(target, items) {
   for (let i = 0;i < items.length; i++) {
     target.push(items[i]);
   }
+}
+function unescapedLength(str, budget) {
+  return budget.escaped || budget.rewrote ? unescapeBraces(str).length : str.length;
 }
 function balancedWithBudget(str, masked, budget) {
   if (budget.remaining < 0) {
@@ -62765,8 +62796,8 @@ function commaSetFollows(str, budget) {
   }
   return false;
 }
-var numericSequencePattern = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/;
-var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/;
+var numericSequencePattern = /^[-+]?\d+\.\.[-+]?\d+(?:\.\.[-+]?\d+)?$/;
+var alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.[-+]?\d+)?$/;
 function scanLiteralBody(body, maxInnerDepth, budget) {
   if (body.indexOf("..") === -1) {
     return "none";
@@ -62894,7 +62925,11 @@ function expand(str, options = {}) {
     str = "\\{\\}" + str.slice(2);
   }
   const escaped = escapeBraces(str);
-  const budget = { remaining: maxSteps, rewrote: false };
+  const budget = {
+    remaining: maxSteps,
+    rewrote: false,
+    escaped: escaped !== str
+  };
   const out = expand_(escaped, max, maxLength, maxDepth, 0, maxRewrites, budget, true);
   if (escaped === str && !budget.rewrote) {
     return out;
@@ -62913,27 +62948,38 @@ function lte(i, y) {
 function gte(i, y) {
   return i >= y;
 }
-function combine(acc, pre, values, max, maxLength, dropEmpties, budget) {
+function combine(acc, accLengths, pre, values, max, maxLength, dropEmpties, budget, lengths = []) {
   const out = [];
   let length = 0;
   let nonEmpty;
+  const measure = budget.escaped || budget.rewrote;
+  const preLength = unescapedLength(pre, budget);
+  const valueLengths = [];
+  const nonEmptyLengths = [];
   outer:
     for (let a = 0;a < acc.length; a++) {
       const prefix = acc[a] + pre;
+      const prefixLength = measure ? (accLengths[a] ?? acc[a].length) + preLength : prefix.length;
       let vs = values;
+      let vLengths = valueLengths;
       if (dropEmpties && !prefix) {
         if (!nonEmpty)
           nonEmpty = values.filter((v) => v);
         vs = nonEmpty;
+        vLengths = nonEmptyLengths;
       }
       for (let v = 0;v < vs.length; v++) {
         if (out.length >= max)
           break outer;
-        const expansion = prefix + vs[v];
-        if (length + expansion.length > maxLength)
+        const value = vs[v];
+        const valueLength = measure ? vLengths[v] ??= unescapeBraces(value).length : value.length;
+        const expansionLength = prefixLength + valueLength;
+        if (length + expansionLength > maxLength)
           break outer;
-        out.push(expansion);
-        length += expansion.length;
+        out.push(prefix + value);
+        if (measure)
+          lengths.push(expansionLength);
+        length += expansionLength;
       }
     }
   budget.remaining -= out.length;
@@ -62996,6 +63042,7 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
     return [str];
   }
   let acc = [""];
+  let accLengths = [];
   let rewrites = 0;
   let dropEmpties = false;
   let firstGroup = true;
@@ -63007,16 +63054,18 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
     const m = balancedWithBudget(str, masked, budget);
     if (!m) {
       const tail = pending + str;
-      return combine(acc, tail, [""], max, maxLength, dropEmpties, budget);
+      return combine(acc, accLengths, tail, [""], max, maxLength, dropEmpties, budget);
     }
     if (m.unmatched) {
       masked = maskUnmatchedOpens(masked, budget);
     }
     const pre = pending + m.pre;
-    const literal = () => combine(acc, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties, budget);
+    const literal = () => combine(acc, accLengths, pre + "{" + m.body + "}" + m.post, [""], max, maxLength, dropEmpties, budget);
     if (/\$$/.test(m.pre)) {
       pending = "";
-      acc = combine(acc, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length, budget);
+      const lengths = [];
+      acc = combine(acc, accLengths, pre + "{" + m.body + "}", [""], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+      accLengths = lengths;
       firstGroup = false;
       if (!m.post.length)
         break;
@@ -63070,11 +63119,13 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
         }
         pending = "";
         firstGroup = false;
-        const next = combine(acc, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget);
+        const lengths = [];
+        const next = combine(acc, accLengths, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget, lengths);
         if (budget.remaining < 0) {
           return literal();
         }
         acc = next;
+        accLengths = lengths;
         if (!m.post.length)
           break;
         str = m.post;
@@ -63109,11 +63160,13 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
           return literal();
         }
         if (n.length === 1) {
-          const next = combine(acc, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length, budget);
+          const lengths = [];
+          const next = combine(acc, accLengths, pre + n[0], [""], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
           if (budget.remaining < 0) {
             return literal();
           }
           acc = next;
+          accLengths = lengths;
           if (!m.post.length)
             break;
           str = m.post;
@@ -63139,19 +63192,22 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTo
             const v = expanded[k];
             if (dropsEmpties && !v)
               continue;
-            if (values.length >= max || valuesLength + v.length > maxLength) {
+            const vLength = unescapedLength(v, budget);
+            if (values.length >= max || valuesLength + vLength > maxLength) {
               break outer;
             }
             values.push(v);
-            valuesLength += v.length;
+            valuesLength += vLength;
           }
         }
     }
-    const next = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length, budget);
+    const lengths = [];
+    const next = combine(acc, accLengths, pre, values, max, maxLength, dropEmpties && !m.post.length, budget, lengths);
     if (budget.remaining < 0) {
       return literal();
     }
     acc = next;
+    accLengths = lengths;
     if (!m.post.length)
       break;
     str = m.post;
@@ -101183,5 +101239,5 @@ export {
   run
 };
 
-//# debugId=245266D5C812504364756E2164756E21
+//# debugId=3129B12CBB403C3B64756E2164756E21
 //# sourceMappingURL=index.js.map
