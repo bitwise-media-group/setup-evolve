@@ -53929,14 +53929,19 @@ var require_numeric_range = __commonJS(function(exports) {
   var digit = (a, b) => a === b ? { t: "lit", ch: String(a) } : { t: "class", re: new RegExp(`^[${a}-${b}]$`) };
   var prefix = (d, alts) => alts.map((s) => [digit(d, d), ...s]);
   var fixed = (a, b) => {
+    let i = 0;
+    while (i < a.length && a[i] === b[i])
+      i++;
+    if (i) {
+      const head = Array.from(a.slice(0, i), (d) => digit(+d, +d));
+      return fixed(a.slice(i), b.slice(i)).map((s) => [...head, ...s]);
+    }
     if (!a)
       return [[]];
     let lo = +a[0];
     let hi = +b[0];
     const ra = a.slice(1);
     const rb = b.slice(1);
-    if (lo === hi)
-      return prefix(lo, fixed(ra, rb));
     const zeros = "0".repeat(ra.length);
     const nines = "9".repeat(ra.length);
     const out = [];
@@ -54522,6 +54527,9 @@ var require_commonjs8 = __commonJS(function(exports) {
     return nodes;
   };
   var testLinear = (nodes, chars, start, end) => {
+    let lastStar = nodes.length - 1;
+    while (lastStar >= 0 && nodes[lastStar].t !== "star")
+      lastStar--;
     let ni = 0;
     let ci = start;
     let starNi = -1;
@@ -54529,6 +54537,14 @@ var require_commonjs8 = __commonJS(function(exports) {
     while (ci < end) {
       const n = nodes[ni];
       if (n?.t === "star") {
+        if (ni === lastStar) {
+          const at = end - (nodes.length - ++ni);
+          if (at < ci)
+            return false;
+          ci = at;
+          starNi = -1;
+          continue;
+        }
         starNi = ni++;
         starCi = ci;
         continue;
@@ -101239,5 +101255,5 @@ export {
   run
 };
 
-//# debugId=3129B12CBB403C3B64756E2164756E21
+//# debugId=9D65F00C60C384F964756E2164756E21
 //# sourceMappingURL=index.js.map
