@@ -54007,7 +54007,7 @@ var require_parse_class = __commonJS(function(exports) {
     "[:word:]": ["\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}"],
     "[:xdigit:]": ["A-Fa-f0-9"]
   };
-  var braceEscape = (s) => s.replace(/[[\]\\-]/g, "\\$&");
+  var braceEscape = (s) => s.replace(/[[\]\\^-]/g, "\\$&");
   var noMatch = /$./;
   var parseClass = (glob, position, nocase = false, form) => {
     const norm = (c) => {
@@ -101270,5 +101270,5 @@ export {
   run
 };
 
-//# debugId=9CE8C1345D41DF4664756E2164756E21
+//# debugId=4092EA13D332DAC064756E2164756E21
 //# sourceMappingURL=index.js.map
