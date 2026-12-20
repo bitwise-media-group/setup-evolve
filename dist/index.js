@@ -54311,7 +54311,17 @@ var require_commonjs8 = __commonJS(function(exports) {
       return !this.threads.length && !this.match && !this.runs.length;
     }
   }
+  var work = 0;
+  var maxWork = 0;
+  var WORK_PER_CHAR_NODE = 16;
+  var MAX_WORK = 1 << 22;
+  var tick = (n = 1) => {
+    if ((work += n) > maxWork) {
+      throw new RangeError("pattern is too complex to match");
+    }
+  };
   var sameState = (a, b) => {
+    tick();
     if (a.ids.length !== b.ids.length)
       return false;
     if (a.runs.length !== b.runs.length)
@@ -54339,6 +54349,7 @@ var require_commonjs8 = __commonJS(function(exports) {
       return new State(++this.#marks.gen);
     }
     done(state) {
+      tick(state.threads.length + 1);
       state.ids = state.threads.map((n) => n.id).sort((a, b) => a - b);
       if (state.match)
         state.ids.unshift(MATCH.id);
@@ -54363,6 +54374,7 @@ var require_commonjs8 = __commonJS(function(exports) {
       return top && (this.dots || this.dotStart && i === 0);
     }
     add(state, node, i, top) {
+      tick();
       switch (node.t) {
         case "split":
           if (!this.#visit(state, node))
@@ -54437,6 +54449,7 @@ var require_commonjs8 = __commonJS(function(exports) {
     }
   }
   var stateKey = (state) => {
+    tick(state.ids.length + 1);
     const ids = state.ids.join();
     if (!state.runs.length)
       return ids;
@@ -54727,6 +54740,8 @@ var require_commonjs8 = __commonJS(function(exports) {
         return testLinear(this.#linear, chars, prefix, end);
       }
       chars ??= codePoints(s);
+      work = 0;
+      maxWork = Math.min(WORK_PER_CHAR_NODE * (chars.length + 1) * this.#size, MAX_WORK);
       if (s === "." || s === "..") {
         this.#marks ??= marks(this.#size);
         const sim = this.#dotsSim ??= new Sim(true, false, this.#marks);
@@ -101255,5 +101270,5 @@ export {
   run
 };
 
-//# debugId=9D65F00C60C384F964756E2164756E21
+//# debugId=9CE8C1345D41DF4664756E2164756E21
 //# sourceMappingURL=index.js.map
