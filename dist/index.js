@@ -39880,25 +39880,26 @@ var require_index_min = __commonJS(function(exports) {
   var r = t();
   var i = n();
   var a = () => r.metrics.hasSubscribers || r.tracing.hasSubscribers;
-  var o = /* @__PURE__ */ new Set;
-  var s = typeof process == `object` && process ? process : {};
-  var c = (e, t, n, r) => {
-    typeof s.emitWarning == `function` ? s.emitWarning(e, t, n, r) : console.error(`[${n}] ${t}: ${e}`);
+  var o = Object.freeze({});
+  var s = /* @__PURE__ */ new Set;
+  var c = typeof process == `object` && process ? process : {};
+  var l = (e, t, n, r) => {
+    typeof c.emitWarning == `function` ? c.emitWarning(e, t, n, r) : console.error(`[${n}] ${t}: ${e}`);
   };
-  var l = (e) => !o.has(e);
-  var u = (e) => !!e && e === Math.floor(e) && e > 0 && isFinite(e);
-  var d = (e) => u(e) ? e <= 256 ? Uint8Array : e <= 2 ** 16 ? Uint16Array : e <= 2 ** 32 ? Uint32Array : e <= 2 ** 53 - 1 ? f : null : null;
-  var f = class extends Array {
+  var u = (e) => !s.has(e);
+  var d = (e) => !!e && e === Math.floor(e) && e > 0 && isFinite(e);
+  var f = (e) => d(e) ? e <= 256 ? Uint8Array : e <= 2 ** 16 ? Uint16Array : e <= 2 ** 32 ? Uint32Array : e <= 2 ** 53 - 1 ? p : null : null;
+  var p = class extends Array {
     constructor(e) {
       super(e), this.fill(0);
     }
   };
-  var p = class e {
+  var m = class e {
     heap;
     length;
     static #e = false;
     static create(t) {
-      let n = d(t);
+      let n = f(t);
       if (!n)
         return [];
       e.#e = true;
@@ -39917,7 +39918,7 @@ var require_index_min = __commonJS(function(exports) {
       return this.heap[--this.length];
     }
   };
-  var m = class e {
+  var h = class e {
     #e;
     #t;
     #n;
@@ -40001,14 +40002,14 @@ var require_index_min = __commonJS(function(exports) {
       return this.#i;
     }
     constructor(t) {
-      let { max: n = 0, ttl: r, ttlResolution: a = 1, ttlAutopurge: s, updateAgeOnGet: f, updateAgeOnHas: m, allowStale: h, dispose: g, onInsert: _, disposeAfter: v, noDisposeOnSet: y, noUpdateTTL: b, maxSize: x = 0, maxEntrySize: S = 0, sizeCalculation: C, fetchMethod: w, memoMethod: T, noDeleteOnFetchRejection: E, noDeleteOnStaleGet: D, allowStaleOnFetchRejection: O, allowStaleOnFetchAbort: k, ignoreFetchAbort: A, staleFetchTimeout: j, backgroundFetchSize: M = 1, perf: N } = t;
-      if (M !== 0 && !u(M))
+      let { max: n = 0, ttl: r, ttlResolution: a = 1, ttlAutopurge: o, updateAgeOnGet: c, updateAgeOnHas: p, allowStale: h, dispose: g, onInsert: _, disposeAfter: v, noDisposeOnSet: y, noUpdateTTL: b, maxSize: x = 0, maxEntrySize: S = 0, sizeCalculation: C, fetchMethod: w, memoMethod: T, noDeleteOnFetchRejection: E, noDeleteOnStaleGet: D, allowStaleOnFetchRejection: O, allowStaleOnFetchAbort: k, ignoreFetchAbort: A, staleFetchTimeout: j, backgroundFetchSize: M = 1, perf: N } = t;
+      if (M !== 0 && !d(M))
         throw TypeError(`backgroundFetchSize must be a nonnegative integer`);
       if (this.backgroundFetchSize = M, N !== undefined && typeof N?.now != `function`)
         throw TypeError(`perf option must have a now() method if specified`);
-      if (this.#s = N ?? i.defaultPerf, n !== 0 && !u(n))
+      if (this.#s = N ?? i.defaultPerf, n !== 0 && !d(n))
         throw TypeError(`max option must be a nonnegative integer`);
-      let P = n ? d(n) : Array;
+      let P = n ? f(n) : Array;
       if (!P)
         throw Error(`invalid max value: ` + n);
       if (this.#e = n, this.#t = x, this.maxEntrySize = S || this.#t, this.sizeCalculation = C, this.sizeCalculation) {
@@ -40021,19 +40022,19 @@ var require_index_min = __commonJS(function(exports) {
         throw TypeError(`memoMethod must be a function if defined`);
       if (this.#o = T, w !== undefined && typeof w != `function`)
         throw TypeError(`fetchMethod must be a function if specified`);
-      if (this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map, this.#f = Array.from({ length: n }).fill(undefined), this.#p = Array.from({ length: n }).fill(undefined), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = p.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j || 0, this.staleFetchTimeout && !u(this.staleFetchTimeout))
+      if (this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map, this.#f = Array.from({ length: n }).fill(undefined), this.#p = Array.from({ length: n }).fill(undefined), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = m.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j || 0, this.staleFetchTimeout && !d(this.staleFetchTimeout))
         throw TypeError(`staleFetchTimeout must be a positive integer if specified`);
       if (this.maxEntrySize !== 0) {
-        if (this.#t !== 0 && !u(this.#t))
+        if (this.#t !== 0 && !d(this.#t))
           throw TypeError(`maxSize must be a positive integer if specified`);
-        if (!u(this.maxEntrySize))
+        if (!d(this.maxEntrySize))
           throw TypeError(`maxEntrySize must be a positive integer if specified`);
         if (this.#t !== 0 && this.maxEntrySize > this.#t)
           throw TypeError(`maxEntrySize cannot be larger than maxSize`);
         this.#N();
       }
-      if (this.allowStale = !!h, this.noDeleteOnStaleGet = !!D, this.updateAgeOnGet = !!f, this.updateAgeOnHas = !!m, this.ttlResolution = u(a) || a === 0 ? a : 1, this.ttlAutopurge = !!s, this.ttl = r || 0, this.ttl || Number.isNaN(r)) {
-        if (!u(this.ttl))
+      if (this.allowStale = !!h, this.noDeleteOnStaleGet = !!D, this.updateAgeOnGet = !!c, this.updateAgeOnHas = !!p, this.ttlResolution = d(a) || a === 0 ? a : 1, this.ttlAutopurge = !!o, this.ttl = r || 0, this.ttl || Number.isNaN(r)) {
+        if (!d(this.ttl))
           throw TypeError(`ttl must be a positive integer if specified`);
         this.#O();
       }
@@ -40041,14 +40042,14 @@ var require_index_min = __commonJS(function(exports) {
         throw TypeError(`At least one of max, maxSize, or ttl is required`);
       if (!this.ttlAutopurge && !this.#e && !this.#t) {
         let t = `LRU_CACHE_UNBOUNDED`;
-        l(t) && (o.add(t), c(`TTL caching without ttlAutopurge, max, or maxSize can result in unbounded memory consumption.`, `UnboundedCacheWarning`, t, e));
+        u(t) && (s.add(t), l(`TTL caching without ttlAutopurge, max, or maxSize can result in unbounded memory consumption.`, `UnboundedCacheWarning`, t, e));
       }
     }
     getRemainingTTL(e) {
       return this.#d.has(e) ? 1 / 0 : 0;
     }
     #O() {
-      let e = new f(this.#e), t = new f(this.#e);
+      let e = new p(this.#e), t = new p(this.#e);
       this.#S = e, this.#x = t;
       let n = this.ttlAutopurge ? Array.from({ length: this.#e }) : undefined;
       this.#C = n, this.#j = (n, i, a = this.#s.now()) => {
@@ -40102,17 +40103,17 @@ var require_index_min = __commonJS(function(exports) {
     #j = () => {};
     #M = () => false;
     #N() {
-      let e = new f(this.#e);
+      let e = new p(this.#e);
       this.#u = 0, this.#b = e, this.#P = (t) => {
         this.#u -= e[t], e[t] = 0;
       }, this.#I = (e, t, n, r) => {
-        if (!u(n)) {
+        if (!d(n)) {
           if (this.#G(t))
             return this.backgroundFetchSize;
           if (r) {
             if (typeof r != `function`)
               throw TypeError(`sizeCalculation must be a function`);
-            if (n = r(t, e), !u(n))
+            if (n = r(t, e), !d(n))
               throw TypeError(`sizeCalculation return invalid (expect positive integer)`);
           } else
             throw TypeError(`invalid size value (must be positive integer). When maxSize or maxEntrySize is used, sizeCalculation or size must be set.`);
@@ -40204,15 +40205,38 @@ var require_index_min = __commonJS(function(exports) {
       }
     }
     forEach(e, t = this) {
-      for (let n of this.#L()) {
-        let r = this.#p[n], i = this.#G(r) ? r.__staleWhileFetching : r;
-        i !== undefined && e.call(t, i, this.#f[n], this);
+      if (!this.#c)
+        return;
+      let n = this.allowStale, r = this.#l, i = [], a;
+      for (let o = this.#_;this.#z(o); ) {
+        let s = false;
+        if (a === undefined && r !== this.#l && (a = new Set(i)), a === undefined ? i.push(o) : a.has(o) ? s = true : a.add(o), !s && (n || !this.#M(o))) {
+          let n = this.#p[o], r = this.#G(n) ? n.__staleWhileFetching : n;
+          r !== undefined && e.call(t, r, this.#f[o], this);
+        }
+        if (o === this.#g)
+          break;
+        o = this.#h[o];
       }
     }
     rforEach(e, t = this) {
-      for (let n of this.#R()) {
-        let r = this.#p[n], i = this.#G(r) ? r.__staleWhileFetching : r;
-        i !== undefined && e.call(t, i, this.#f[n], this);
+      if (!this.#c)
+        return;
+      let n = this.allowStale, r = this.#l, i = [], a;
+      for (let o = this.#g;this.#z(o); ) {
+        let s = false;
+        a === undefined && r !== this.#l && (a = new Set(i)), a === undefined ? i.push(o) : a.has(o) ? s = true : a.add(o);
+        let c = o === this.#_;
+        if (!s && (n || !this.#M(o))) {
+          let n = this.#p[o], r = this.#G(n) ? n.__staleWhileFetching : n;
+          r !== undefined && e.call(t, r, this.#f[o], this);
+        }
+        if (o !== this.#_)
+          o = this.#m[o];
+        else if (c)
+          break;
+        else
+          o = this.#g;
       }
     }
     purgeStale() {
@@ -40262,7 +40286,7 @@ var require_index_min = __commonJS(function(exports) {
         this.#B(t, n.value, e);
       }
     }
-    set(e, t, n = {}) {
+    set(e, t, n = o) {
       let { status: i = r.metrics.hasSubscribers ? {} : undefined } = n;
       i && (i.op = `set`, i.key = e, t !== undefined && (i.value = t), i.cache = this);
       let a = this.#B(e, t, n, undefined, i);
@@ -40422,7 +40446,7 @@ var require_index_min = __commonJS(function(exports) {
     }
     fetch(e, t = {}) {
       let n = r.tracing.hasSubscribers, { status: i = a() ? {} : undefined } = t;
-      i && t.context && (i.context = t.context);
+      i && t.context !== undefined && (i.context = t.context);
       let o = this.#K(e, t, i);
       return i && n && (i.trace = true, r.tracing.tracePromise(() => o, i).catch(() => {})), o;
     }
@@ -40451,7 +40475,7 @@ var require_index_min = __commonJS(function(exports) {
     }
     forceFetch(e, t = {}) {
       let n = r.tracing.hasSubscribers, { status: i = a() ? {} : undefined } = t;
-      i && t.context && (i.context = t.context);
+      i && t.context !== undefined && (i.context = t.context);
       let o = this.#q(e, t, i);
       return i && n && (i.trace = true, r.tracing.tracePromise(() => o, i).catch(() => {})), o;
     }
@@ -40463,7 +40487,7 @@ var require_index_min = __commonJS(function(exports) {
     }
     memo(e, t = {}) {
       let { status: n = r.metrics.hasSubscribers ? {} : undefined } = t;
-      n && (n.op = `memo`, n.key = e, t.context && (n.context = t.context), n.cache = this);
+      n && (n.op = `memo`, n.key = e, t.context !== undefined && (n.context = t.context), n.cache = this);
       let i = this.#J(e, t, n);
       return n && (n.value = i), r.metrics.hasSubscribers && r.metrics.publish(n), i;
     }
@@ -40479,7 +40503,7 @@ var require_index_min = __commonJS(function(exports) {
       let u = r(e, c, { options: s, context: i });
       return a && (a.value = u), this.#B(e, u, s), u;
     }
-    get(e, t = {}) {
+    get(e, t = o) {
       let { status: n = r.metrics.hasSubscribers ? {} : undefined } = t;
       n && (n.op = `get`, n.key = e, n.cache = this);
       let i = this.#Y(e, t, n);
@@ -40564,7 +40588,7 @@ var require_index_min = __commonJS(function(exports) {
       }
     }
   };
-  exports.LRUCache = m;
+  exports.LRUCache = h;
 });
 
 // node_modules/cacache/lib/memoization.js
@@ -100977,5 +101001,5 @@ export {
   run
 };
 
-//# debugId=54A5765022F7F75764756E2164756E21
+//# debugId=5A7E9A329B78320964756E2164756E21
 //# sourceMappingURL=index.js.map
