@@ -41,10 +41,10 @@ jobs:
       # bun-only install from being restored as the ci job's full toolset.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: v2026.12.13
+          version: v2026.12.14
           # sha256 of the linux-x64 mise binary for the version above, from the release's
           # SHASUMS256.txt -- the action verifies the extracted binary, not the archive
-          sha256: 5f60bd854e7d8c8d48554dd4e15e10d62225755413b1e8fd3a08eebff482acdf
+          sha256: 84f22ab67d913ff12e98d6275c0a5aa4d11bcfa6cd2e55deda364982575c336a
           install_args: aqua:oven-sh/bun
           cache_key_prefix: mise-integration
       - run: bun install --frozen-lockfile
