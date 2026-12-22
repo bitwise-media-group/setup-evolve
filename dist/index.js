@@ -40002,7 +40002,7 @@ var require_index_min = __commonJS(function(exports) {
       return this.#i;
     }
     constructor(t) {
-      let { max: n = 0, ttl: r, ttlResolution: a = 1, ttlAutopurge: o, updateAgeOnGet: c, updateAgeOnHas: p, allowStale: h, dispose: g, onInsert: _, disposeAfter: v, noDisposeOnSet: y, noUpdateTTL: b, maxSize: x = 0, maxEntrySize: S = 0, sizeCalculation: C, fetchMethod: w, memoMethod: T, noDeleteOnFetchRejection: E, noDeleteOnStaleGet: D, allowStaleOnFetchRejection: O, allowStaleOnFetchAbort: k, ignoreFetchAbort: A, staleFetchTimeout: j, backgroundFetchSize: M = 1, perf: N } = t;
+      let { max: n = 0, ttl: r = 0, ttlResolution: a = 1, ttlAutopurge: o, updateAgeOnGet: c, updateAgeOnHas: p, allowStale: h, dispose: g, onInsert: _, disposeAfter: v, noDisposeOnSet: y, noUpdateTTL: b, maxSize: x = 0, maxEntrySize: S = 0, sizeCalculation: C, fetchMethod: w, memoMethod: T, noDeleteOnFetchRejection: E, noDeleteOnStaleGet: D, allowStaleOnFetchRejection: O, allowStaleOnFetchAbort: k, ignoreFetchAbort: A, staleFetchTimeout: j = 0, backgroundFetchSize: M = 1, perf: N } = t;
       if (M !== 0 && !d(M))
         throw TypeError(`backgroundFetchSize must be a nonnegative integer`);
       if (this.backgroundFetchSize = M, N !== undefined && typeof N?.now != `function`)
@@ -40012,7 +40012,7 @@ var require_index_min = __commonJS(function(exports) {
       let P = n ? f(n) : Array;
       if (!P)
         throw Error(`invalid max value: ` + n);
-      if (this.#e = n, this.#t = x, this.maxEntrySize = S || this.#t, this.sizeCalculation = C, this.sizeCalculation) {
+      if (this.#e = n, this.#t = x, this.maxEntrySize = S === 0 ? this.#t : S, this.sizeCalculation = C, this.sizeCalculation) {
         if (!this.#t && !this.maxEntrySize)
           throw TypeError(`cannot set sizeCalculation without setting maxSize or maxEntrySize`);
         if (typeof this.sizeCalculation != `function`)
@@ -40022,7 +40022,7 @@ var require_index_min = __commonJS(function(exports) {
         throw TypeError(`memoMethod must be a function if defined`);
       if (this.#o = T, w !== undefined && typeof w != `function`)
         throw TypeError(`fetchMethod must be a function if specified`);
-      if (this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map, this.#f = Array.from({ length: n }).fill(undefined), this.#p = Array.from({ length: n }).fill(undefined), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = m.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j || 0, this.staleFetchTimeout && !d(this.staleFetchTimeout))
+      if (this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map, this.#f = Array.from({ length: n }).fill(undefined), this.#p = Array.from({ length: n }).fill(undefined), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = m.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j, j !== 0 && !d(j))
         throw TypeError(`staleFetchTimeout must be a positive integer if specified`);
       if (this.maxEntrySize !== 0) {
         if (this.#t !== 0 && !d(this.#t))
@@ -40033,8 +40033,8 @@ var require_index_min = __commonJS(function(exports) {
           throw TypeError(`maxEntrySize cannot be larger than maxSize`);
         this.#N();
       }
-      if (this.allowStale = !!h, this.noDeleteOnStaleGet = !!D, this.updateAgeOnGet = !!c, this.updateAgeOnHas = !!p, this.ttlResolution = d(a) || a === 0 ? a : 1, this.ttlAutopurge = !!o, this.ttl = r || 0, this.ttl || Number.isNaN(r)) {
-        if (!d(this.ttl))
+      if (this.allowStale = !!h, this.noDeleteOnStaleGet = !!D, this.updateAgeOnGet = !!c, this.updateAgeOnHas = !!p, this.ttlResolution = d(a) || a === 0 ? a : 1, this.ttlAutopurge = !!o, this.ttl = r, r !== 0) {
+        if (!d(r))
           throw TypeError(`ttl must be a positive integer if specified`);
         this.#O();
       }
@@ -40068,8 +40068,6 @@ var require_index_min = __commonJS(function(exports) {
       this.#A = (n, r) => {
         if (e[r]) {
           let o = e[r], s = t[r];
-          if (!o || !s)
-            return;
           n.ttl = o, n.start = s, n.now = i || a(), n.remainingTTL = o - (n.now - s);
         }
       };
@@ -40254,8 +40252,11 @@ var require_index_min = __commonJS(function(exports) {
         return;
       let i = { value: r };
       if (this.#S && this.#x) {
-        let e = this.#S[t], n = this.#x[t];
-        e && n && (i.ttl = e - (this.#s.now() - n), i.start = Date.now());
+        let e = this.#S[t];
+        if (e) {
+          let n = this.#x[t];
+          i.ttl = e - (this.#s.now() - n), i.start = Date.now();
+        }
       }
       return this.#b && (i.size = this.#b[t]), i;
     }
@@ -101001,5 +101002,5 @@ export {
   run
 };
 
-//# debugId=5A7E9A329B78320964756E2164756E21
+//# debugId=9FAA0DE8F483F34164756E2164756E21
 //# sourceMappingURL=index.js.map
