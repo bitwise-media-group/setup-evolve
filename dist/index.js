@@ -49101,6 +49101,10 @@ var require_ipv6 = __commonJS(function(exports) {
       return this.getType() === "Unspecified";
     }
     isDocumentation() {
+      const embedded = this.embeddedIPv4();
+      if (embedded) {
+        return embedded.isDocumentation();
+      }
       return DOCUMENTATION_SUBNETS.some((subnet) => this.isHostInSubnet(subnet));
     }
     isBenchmarking() {
@@ -49118,12 +49122,15 @@ var require_ipv6 = __commonJS(function(exports) {
       return this.isHostInSubnet(GLOBAL_UNICAST_SUBNET) && common.isGloballyReachable.call(this, SPECIAL_PURPOSE_V6);
     }
     href(optionalPort) {
-      if (optionalPort === undefined) {
-        optionalPort = "";
-      } else {
-        optionalPort = `:${optionalPort}`;
+      let suffix = "";
+      if (optionalPort !== undefined) {
+        const port = typeof optionalPort === "number" ? String(optionalPort) : optionalPort;
+        if (typeof port !== "string" || !/^[0-9]+$/.test(port) || Number(port) > 65535) {
+          throw new address_error_1.AddressError("Port must be a decimal integer from 0 to 65535.");
+        }
+        suffix = `:${port}`;
       }
-      return `http://[${this.correctForm()}]${optionalPort}/`;
+      return `http://[${this.correctForm()}]${suffix}/`;
     }
     link(options) {
       if (!options) {
@@ -100095,5 +100102,5 @@ export {
   run
 };
 
-//# debugId=AA30874143D845BE64756E2164756E21
+//# debugId=4492B16C72B3E43B64756E2164756E21
 //# sourceMappingURL=index.js.map
