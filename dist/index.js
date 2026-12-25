@@ -40022,7 +40022,9 @@ var require_index_min = __commonJS(function(exports) {
         throw TypeError(`memoMethod must be a function if defined`);
       if (this.#o = T, w !== undefined && typeof w != `function`)
         throw TypeError(`fetchMethod must be a function if specified`);
-      if (this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map, this.#f = Array.from({ length: n }).fill(undefined), this.#p = Array.from({ length: n }).fill(undefined), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = m.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j, j !== 0 && !d(j))
+      this.#a = w, this.#T = !!w, this.#d = /* @__PURE__ */ new Map;
+      let F = [];
+      if (F.length = n, F.fill(undefined), this.#f = F, this.#p = F.slice(), this.#m = new P(n), this.#h = new P(n), this.#g = 0, this.#_ = 0, this.#v = m.create(n), this.#c = 0, this.#u = 0, typeof g == `function` && (this.#n = g), typeof _ == `function` && (this.#r = _), typeof v == `function` ? (this.#i = v, this.#y = []) : (this.#i = undefined, this.#y = undefined), this.#w = !!this.#n, this.#D = !!this.#r, this.#E = !!this.#i, this.noDisposeOnSet = !!y, this.noUpdateTTL = !!b, this.noDeleteOnFetchRejection = !!E, this.allowStaleOnFetchRejection = !!O, this.allowStaleOnFetchAbort = !!k, this.ignoreFetchAbort = !!A, this.staleFetchTimeout = j, j !== 0 && !d(j))
         throw TypeError(`staleFetchTimeout must be a positive integer if specified`);
       if (this.maxEntrySize !== 0) {
         if (this.#t !== 0 && !d(this.#t))
@@ -40060,7 +40062,7 @@ var require_index_min = __commonJS(function(exports) {
       let r = this.ttlAutopurge ? (e, t) => {
         if (n?.[e] && (clearTimeout(n[e]), n[e] = undefined), t && t !== 0 && n) {
           let i = Math.min(t + 1, 2 ** 31 - 1), a = setTimeout(() => {
-            this.#M(e) ? (this.#Q(this.#f[e], `expire`), n[e] = undefined) : r(e, o(e) || 1);
+            this.#M(e) ? (this.#Q(e), n[e] = undefined) : r(e, o(e) || 1);
           }, i);
           a.unref && a.unref(), n[e] = a;
         }
@@ -40240,7 +40242,7 @@ var require_index_min = __commonJS(function(exports) {
     purgeStale() {
       let e = false;
       for (let t of this.#R({ allowStale: true, once: false }))
-        this.#M(t) && (this.#Q(this.#f[t], `expire`), e = true);
+        this.#M(t) && (this.#Q(t), e = true);
       return e;
     }
     info(e) {
@@ -40301,7 +40303,7 @@ var require_index_min = __commonJS(function(exports) {
       i && !l && (i.value = t);
       let d = this.#I(e, t, n.size || 0, c, i);
       if (this.maxEntrySize && d > this.maxEntrySize)
-        return this.#Q(e, `set`), i && (i.set = `miss`, i.maxEntrySizeExceeded = true), this;
+        return this.#$(e, `set`), i && (i.set = `miss`, i.maxEntrySizeExceeded = true), this;
       let f = this.#c === 0 ? undefined : this.#d.get(e);
       if (f === undefined)
         f = this.#c === 0 ? this.#_ : this.#v.length === 0 ? this.#c === this.#e ? this.#V(false) : this.#c : this.#v.pop(), this.#f[f] = e, this.#p[f] = t, this.#d.set(e, f), this.#m[this.#_] = f, this.#h[f] = this.#_, this.#_ = f, this.#c++, this.#F(f, d, i), i && (i.set = `add`), u = false, this.#D && !l && this.#r?.(t, e, `add`);
@@ -40310,7 +40312,7 @@ var require_index_min = __commonJS(function(exports) {
         let n = this.#p[f];
         if (t !== n) {
           if (this.#G(n)) {
-            if (n !== r && n.__abortController.abort(/* @__PURE__ */ Error(`replaced`)), !s) {
+            if (n !== r && n.__abortController.abort(/* @__PURE__ */ Error(`replaced`)), n.__staleWhileFetching === undefined && (u = false), !s) {
               let { __staleWhileFetching: r } = n;
               r !== undefined && r !== t && (this.#w && this.#n?.(r, e, `set`), this.#E && this.#y?.push([r, e, `set`]));
             }
@@ -40409,10 +40411,10 @@ var require_index_min = __commonJS(function(exports) {
         if (n.status && (o && !i ? (n.status.fetchAborted = true, n.status.fetchError = a.signal.reason, s && (n.status.fetchAbortIgnored = true)) : n.status.fetchResolved = true), o && !s && !i)
           return h(a.signal.reason, c);
         let m = f, g = this.#p[t];
-        return (g === f || g === undefined && s && i) && (r === undefined ? m.__staleWhileFetching === undefined ? this.#Q(e, `fetch`) : this.#p[t] = m.__staleWhileFetching : (n.status && (n.status.fetchUpdated = true), this.#B(e, r, u.options, m))), r;
+        return (g === f || g === undefined && s && i) && (r === undefined ? m.__staleWhileFetching === undefined ? this.#$(e, `fetch`) : this.#p[t] = m.__staleWhileFetching : (n.status && (n.status.fetchUpdated = true), this.#B(e, r, u.options, m))), r;
       }, m = (e) => (l(), n.status && (n.status.fetchRejected = true, n.status.fetchError = e), h(e, false)), h = (r, i) => {
         let { aborted: o } = a.signal, s = o && n.allowStaleOnFetchAbort, c = s || n.allowStaleOnFetchRejection, l = c || n.noDeleteOnFetchRejection, u = f;
-        if (this.#p[t] === f && (!l || u.__staleWhileFetching === undefined && !(i && s) ? this.#Q(e, `fetch`) : s || (this.#p[t] = u.__staleWhileFetching)), c)
+        if (this.#p[t] === f && (!l || u.__staleWhileFetching === undefined && !(i && s) ? this.#$(e, `fetch`) : s || (this.#p[t] = u.__staleWhileFetching)), c)
           return n.status && u.__staleWhileFetching !== undefined && (n.status.returnedStale = true), u.__staleWhileFetching;
         if (u.__returned === u)
           throw r;
@@ -40420,7 +40422,7 @@ var require_index_min = __commonJS(function(exports) {
         if (l(), this.#p[t] !== f)
           return;
         let r = f;
-        (n.noDeleteOnFetchRejection || n.allowStaleOnFetchRejection) && r.__staleWhileFetching !== undefined ? this.#p[t] = r.__staleWhileFetching : this.#Q(e, `fetch`);
+        (n.noDeleteOnFetchRejection || n.allowStaleOnFetchRejection) && r.__staleWhileFetching !== undefined ? this.#p[t] = r.__staleWhileFetching : this.#$(e, `fetch`);
       }, _ = (t, r) => {
         let o = this.#a?.(e, i, u), s, { staleFetchTimeout: f } = n;
         f && i !== undefined && o instanceof Promise && (s = setTimeout(() => {
@@ -40437,7 +40439,7 @@ var require_index_min = __commonJS(function(exports) {
       };
       n.status && (n.status.fetchDispatched = true), f = new Promise(_).then(p, m);
       let v = Object.assign(f, { __abortController: a, __staleWhileFetching: i, __returned: undefined });
-      return t === undefined ? (this.#B(e, v, { ...u.options, status: undefined }), t = this.#d.get(e)) : this.#p[t] = v, v;
+      return t === undefined ? (this.#B(e, v, { ...u.options, status: undefined, ttl: 0 }), t = this.#d.get(e)) : this.#p[t] = v, v;
     }
     #G(e) {
       if (!this.#T)
@@ -40517,7 +40519,7 @@ var require_index_min = __commonJS(function(exports) {
         return;
       }
       let s = this.#p[o], c = this.#G(s);
-      return n && this.#A(n, o), this.#M(o) ? c ? (n && (n.get = `stale-fetching`), r && s.__staleWhileFetching !== undefined ? (n && (n.returnedStale = true), s.__staleWhileFetching) : undefined) : (a || this.#Q(e, `expire`), n && (n.get = `stale`), r ? (n && (n.returnedStale = true), s) : undefined) : (n && (n.get = c ? `fetching` : `hit`), this.#Z(o), i && this.#k(o), c ? s.__staleWhileFetching : s);
+      return n && this.#A(n, o), this.#M(o) ? c ? (n && (n.get = `stale-fetching`), r && s.__staleWhileFetching !== undefined ? (n && (n.returnedStale = true), s.__staleWhileFetching) : undefined) : (a || this.#$(e, `expire`), n && (n.get = `stale`), r ? (n && (n.returnedStale = true), s) : undefined) : (n && (n.get = c ? `fetching` : `hit`), this.#Z(o), i && this.#k(o), c ? s.__staleWhileFetching : s);
     }
     #X(e, t) {
       this.#h[t] = e, this.#m[e] = t;
@@ -40526,16 +40528,25 @@ var require_index_min = __commonJS(function(exports) {
       e !== this.#_ && (this.#l++, e === this.#g ? this.#g = this.#m[e] : this.#X(this.#h[e], this.#m[e]), this.#X(this.#_, e), this.#_ = e);
     }
     delete(e) {
-      return this.#Q(e, `delete`);
+      return this.#$(e, `delete`);
     }
-    #Q(e, t) {
+    #Q(e) {
+      let t = this.#f[e], n = this.#p[e];
+      if (!this.#G(n)) {
+        this.#$(t, `expire`);
+        return;
+      }
+      let r = n.__staleWhileFetching;
+      n.__staleWhileFetching = undefined, this.#j(e, 0), this.#w && this.#n?.(r, t, `expire`), this.#E && this.#i?.(r, t, `expire`);
+    }
+    #$(e, t) {
       r.metrics.hasSubscribers && r.metrics.publish({ op: `delete`, delete: t, key: e, cache: this });
       let n = false;
       if (this.#c !== 0) {
         let r = this.#d.get(e);
         if (r !== undefined) {
           if (this.#C?.[r] && (clearTimeout(this.#C[r]), this.#C[r] = undefined), n = true, this.#l++, this.#c === 1)
-            this.#$(t);
+            this.#ee(t);
           else {
             this.#P(r);
             let n = this.#p[r], i = this.#G(n);
@@ -40563,9 +40574,9 @@ var require_index_min = __commonJS(function(exports) {
       return n;
     }
     clear() {
-      return this.#$(`delete`);
+      return this.#ee(`delete`);
     }
-    #$(e) {
+    #ee(e) {
       this.#l++;
       for (let t of this.#R({ allowStale: true })) {
         let n = this.#p[t], r = this.#G(n);
@@ -100102,5 +100113,5 @@ export {
   run
 };
 
-//# debugId=4492B16C72B3E43B64756E2164756E21
+//# debugId=AB2C99C33FE15C9564756E2164756E21
 //# sourceMappingURL=index.js.map
