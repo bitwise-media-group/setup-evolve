@@ -74003,7 +74003,9 @@ Builder.prototype.j2x = function(jObj, level, matcher, qNameValidator) {
   for (let key in jObj) {
     if (!Object.prototype.hasOwnProperty.call(jObj, key))
       continue;
-    const isSpecialKey = key === this.options.textNodeName || key === this.options.cdataPropName || key === this.options.commentPropName || this.options.attributesGroupName && key === this.options.attributesGroupName || this.isAttribute(key);
+    const value = jObj[key];
+    const canBeAttribute = value === null || typeof value !== "object";
+    const isSpecialKey = key === this.options.textNodeName || key === this.options.cdataPropName || key === this.options.commentPropName || this.options.attributesGroupName && key === this.options.attributesGroupName || canBeAttribute && this.isAttribute(key);
     const resolvedKey = isSpecialKey ? key : resolveName(key, false, this.options, matcher, qNameValidator);
     if (typeof jObj[key] === "undefined") {
       if (this.isAttribute(key)) {
@@ -100285,5 +100287,5 @@ export {
   run
 };
 
-//# debugId=F28EF407B36B225264756E2164756E21
+//# debugId=07A7AA072A5391B064756E2164756E21
 //# sourceMappingURL=index.js.map
