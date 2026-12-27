@@ -73772,6 +73772,8 @@ function getRawContent3(arr, options, depth = 0) {
     const item = arr[i];
     const tagName = propName2(item);
     if (tagName === options.textNodeName) {
+      if (item[tagName] === undefined || item[tagName] === null)
+        continue;
       content += valToStr(item[tagName]);
     } else if (tagName === options.cdataPropName) {
       content += item[tagName][0][options.textNodeName];
@@ -73962,7 +73964,7 @@ function Builder(options) {
   }
 }
 function detectXmlVersionFromObj(jObj, options) {
-  const decl = jObj["?xml"];
+  const decl = jObj && jObj["?xml"];
   if (decl && typeof decl === "object") {
     if (options.attributesGroupName && decl[options.attributesGroupName]) {
       const v = decl[options.attributesGroupName][options.attributeNamePrefix + "version"];
@@ -73979,7 +73981,7 @@ Builder.prototype.build = function(jObj) {
   if (this.options.preserveOrder) {
     return toXml(jObj, this.options);
   } else {
-    if (Array.isArray(jObj) && this.options.arrayNodeName && this.options.arrayNodeName.length > 1) {
+    if (Array.isArray(jObj) && this.options.arrayNodeName) {
       jObj = {
         [this.options.arrayNodeName]: jObj
       };
@@ -74051,11 +74053,12 @@ Builder.prototype.j2x = function(jObj, level, matcher, qNameValidator) {
       for (let j = 0;j < arrLen; j++) {
         const item = jObj[key][j];
         if (typeof item === "undefined") {} else if (item === null) {
-          if (resolvedKey[0] === "?")
-            val += this.indentate(level) + "<" + resolvedKey + "?" + this.tagEndChar;
+          const nullTag = this.indentate(level) + "<" + resolvedKey + (resolvedKey[0] === "?" ? "?" : "/") + this.tagEndChar;
+          if (this.options.oneListGroup)
+            val += nullTag;
           else
-            val += this.indentate(level) + "<" + resolvedKey + "/" + this.tagEndChar;
-        } else if (typeof item === "object") {
+            listTagVal += nullTag;
+        } else if (typeof item === "object" && !(item instanceof Date)) {
           if (this.options.oneListGroup) {
             matcher.push(resolvedKey);
             const result = this.j2x(item, level + 1, matcher, qNameValidator);
@@ -74099,8 +74102,11 @@ Builder.prototype.j2x = function(jObj, level, matcher, qNameValidator) {
         const Ks = Object.keys(jObj[key]);
         const L = Ks.length;
         for (let j = 0;j < L; j++) {
+          const attrValue = jObj[key][Ks[j]];
+          if (attrValue == null)
+            continue;
           const resolvedAttr = resolveName(Ks[j], true, this.options, matcher, qNameValidator);
-          attrStr += this.buildAttrPairStr(resolvedAttr, valToStr(jObj[key][Ks[j]]), isCurrentStopNode);
+          attrStr += this.buildAttrPairStr(resolvedAttr, valToStr(attrValue), isCurrentStopNode);
         }
       } else {
         val += this.processTextOrObjNode(jObj[key], resolvedKey, level, matcher, qNameValidator);
@@ -74177,7 +74183,8 @@ Builder.prototype.buildRawContent = function(obj, depth = 0) {
     return String(obj);
   }
   if (obj[this.options.textNodeName] !== undefined) {
-    return obj[this.options.textNodeName];
+    const text = obj[this.options.textNodeName];
+    return text === null ? "" : valToStr(text);
   }
   let content = "";
   for (let key in obj) {
@@ -74188,6 +74195,12 @@ Builder.prototype.buildRawContent = function(obj, depth = 0) {
     if (this.options.attributesGroupName && key === this.options.attributesGroupName)
       continue;
     const value = obj[key];
+    if (value === undefined)
+      continue;
+    if (value === null && key !== this.options.textNodeName) {
+      content += `<${key}/>`;
+      continue;
+    }
     if (key === this.options.textNodeName) {
       content += value;
     } else if (Array.isArray(value)) {
@@ -100272,5 +100285,5 @@ export {
   run
 };
 
-//# debugId=51617D1F539788A064756E2164756E21
+//# debugId=F28EF407B36B225264756E2164756E21
 //# sourceMappingURL=index.js.map
