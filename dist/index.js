@@ -72080,7 +72080,7 @@ var HTML_PATTERNS = [
   {
     id: "html-inline-event-handler",
     description: "Inline event handler attributes: onclick=, onerror=, onload=, etc.",
-    pattern: /\bon\w{1,30}\s*=/i
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on\w{1,30}\s*=/i
   },
   {
     id: "html-entity-obfuscated-script",
@@ -72238,12 +72238,12 @@ var SVG_PATTERNS = [
   {
     id: "svg-event-handler",
     description: "SVG-specific event handler attributes: onload=, onerror=, onactivate=, etc.",
-    pattern: /\bon(?:load|error|activate|begin|end|repeat|focus|blur|click|mouse\w{1,20}|key\w{1,20})\s*=/i
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on(?:load|error|activate|begin|end|repeat|focus|blur|click|mouse\w{1,20}|key\w{1,20})\s*=/i
   },
   {
     id: "svg-handler-generic",
     description: "Generic on* handler catch-all for SVG attributes",
-    pattern: /\bon\w{1,30}\s*=/i
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on\w{1,30}\s*=/i
   },
   {
     id: "svg-filter-feimage",
@@ -100287,5 +100287,5 @@ export {
   run
 };
 
-//# debugId=07A7AA072A5391B064756E2164756E21
+//# debugId=7C8792B9E5DD7B1A64756E2164756E21
 //# sourceMappingURL=index.js.map
