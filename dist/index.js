@@ -54028,10 +54028,10 @@ var require_index_min3 = __commonJS(function(exports) {
         return { state: e, match: e.match, dead: e.dead, next: /* @__PURE__ */ new Map };
       }
       #c(e) {
+        this.#n > 262144 && this.#l();
         let t = E(e), n = this.#t.get(t);
         if (n)
           return n;
-        this.#n > 262144 && this.#l();
         let r = this.#s(e);
         return this.#t.set(t, r), this.#n += t.length + 1, r;
       }
@@ -54272,19 +54272,19 @@ var require_index_min3 = __commonJS(function(exports) {
   var v = 0;
   var y = 0;
   var b = 4096;
-  var x = (e) => {
-    let t = 0;
-    for (let n of e.globSet)
-      if ((t += n.length + 1) > b)
-        return t;
+  var x = (e, t) => {
     let n = 0;
+    for (let t of e.globSet)
+      if ((n += t.length + 1) > b)
+        return n;
+    let r = 0;
     for (let t of e.globParts) {
       for (let e of t)
-        n += e.length + 1;
-      if (n > b)
-        return n;
+        r += e.length + 1;
+      if (r > b)
+        return r;
     }
-    return e.pattern.length + Math.max(t, n);
+    return t.length + Math.max(n, r);
   };
   var S = (e) => e === undefined ? 0 : e ? 2 : 1;
   var C = new Map(Object.keys({ nobrace: 0, nocomment: 0, nonegate: 0, noglobstar: 0, noext: 0, nonull: 0, partial: 0, dot: 0, nocase: 0, nocaseMagicOnly: 0, magicalBraces: 0, matchBase: 0, flipNegate: 0, preserveMultipleSlashes: 0, windowsNoMagicRoot: 0 }).map((e, t) => [e, 24 * 3 ** t]));
@@ -54350,7 +54350,7 @@ var require_index_min3 = __commonJS(function(exports) {
     if (r)
       return r;
     r = _.get(n)?.get(e) ?? new $(e, E(t));
-    let i = x(r);
+    let i = x(r, e);
     if (i > b)
       return r;
     (v >= 256 || y + i > 32768) && (_ = g, g = /* @__PURE__ */ new Map, v = 0, y = 0);
@@ -54596,10 +54596,11 @@ var require_index_min3 = __commonJS(function(exports) {
         return -1;
       if (G(e[0]))
         return 0;
-      if (e[0] === `` && e[1] === `` && e[2] === `?` && G(e[3]))
+      let t = e[0] === `` && e[1] === `` && e[2] === `?`;
+      if (t && G(e[3]))
         return 3;
-      let t = q(e);
-      return t === -1 ? -1 : t + 1;
+      let n = q(e);
+      return n === -1 ? t ? 2 : -1 : n + 1;
     }
     hasMagic() {
       if (this.options.magicalBraces && this.set.length > 1)
@@ -54625,10 +54626,10 @@ var require_index_min3 = __commonJS(function(exports) {
       this.globParts = this.preprocess(n), this.#c = true;
       let r = this.globParts.map((e, t, n) => {
         if (this.isWindows && this.windowsNoMagicRoot) {
-          let t = e[2] === `?` && K(e[3]) ? 6 : 4, n = e[0] === `` && e[1] === `` && (e[2] === `?` || !R.test(e[2])) && e.slice(3, t).every((e) => !R.test(e)), r = /^[a-z]:/i.test(e[0]);
-          if (n)
+          let t = e[2] === `?` && K(e[3]) ? 6 : 4;
+          if (e[0] === `` && e[1] === `` && (e[2] === `?` || !R.test(e[2])) && e.slice(3, t).every((e) => !R.test(e)))
             return [...e.slice(0, t).map((e) => this.#d(e)), ...e.slice(t).map((e) => this.parse(e))];
-          if (r)
+          if (G(e[0]))
             return [this.#d(e[0]), ...e.slice(1).map((e) => this.parse(e))];
         }
         return e.map((e) => this.parse(e));
@@ -100287,5 +100288,5 @@ export {
   run
 };
 
-//# debugId=7C8792B9E5DD7B1A64756E2164756E21
+//# debugId=11ECD0957A7D183E64756E2164756E21
 //# sourceMappingURL=index.js.map
