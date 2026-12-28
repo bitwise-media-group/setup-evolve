@@ -53913,6 +53913,7 @@ var require_index_min3 = __commonJS(function(exports) {
       threads = [];
       match = false;
       runs = [];
+      byNeg = /* @__PURE__ */ new Map;
       ids = [];
       constructor(e) {
         this.gen = e;
@@ -53924,7 +53925,14 @@ var require_index_min3 = __commonJS(function(exports) {
     let b = 0, x = 0, S = (e = 1) => {
       if ((b += e) > x)
         throw RangeError(`pattern is too complex to match`);
-    }, C = (e, t) => (S(), e.ids.length !== t.ids.length || e.runs.length !== t.runs.length || e.ids.some((e, n) => e !== t.ids[n]) ? false : e.runs.every((e) => t.runs.some((t) => t.neg === e.neg && C(t.state, e.state)))), w = (e) => ({ has: new Float64Array(e), seen: new Float64Array(e), gen: 0 });
+    }, C = (e, t) => {
+      if (S(), e.ids.length !== t.ids.length || e.runs.length !== t.runs.length)
+        return false;
+      for (let n = 0;n < e.ids.length; n++)
+        if (S(), e.ids[n] !== t.ids[n])
+          return false;
+      return e.runs.every((e) => t.byNeg.get(e.neg)?.some((t) => C(t.state, e.state)));
+    }, w = (e) => ({ has: new Float64Array(e), seen: new Float64Array(e), gen: 0 });
     var T = class {
       dots;
       dotStart;
@@ -53975,9 +53983,15 @@ var require_index_min3 = __commonJS(function(exports) {
         }
       }
       addRun(e, t, n, r) {
-        for (let n of e.runs)
-          if (n.neg === t.neg && C(n.state, t.state))
-            return;
+        let i = e.byNeg.get(t.neg);
+        if (!i)
+          e.byNeg.set(t.neg, [t]);
+        else {
+          for (let e of i)
+            if (C(e.state, t.state))
+              return;
+          i.push(t);
+        }
         e.runs.push(t), t.state.match || this.add(e, t.neg.next, n, r);
       }
       step(e, t, n, r) {
@@ -100288,5 +100302,5 @@ export {
   run
 };
 
-//# debugId=11ECD0957A7D183E64756E2164756E21
+//# debugId=E381BA1437AD373B64756E2164756E21
 //# sourceMappingURL=index.js.map
