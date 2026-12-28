@@ -54659,62 +54659,69 @@ var require_index_min3 = __commonJS(function(exports) {
       });
     }
     mergeRows() {
-      let e = true;
-      for (;e; ) {
+      let e = true, t = 4 * this.set.length;
+      for (;e && t > 0; ) {
         if (e = false, this.set.length < 2)
           return;
-        let t = this.#p(), n = Math.max(0, ...this.set.map((e) => e.length));
-        for (let r = 0;r < n; r++) {
-          let n = /* @__PURE__ */ new Map, i = this.set.length + 1;
-          this.set.forEach((e, a) => {
-            if (!(e[r] instanceof c.Matcher || e[r] === Q) || !te(this.globParts[a][r]))
+        t -= this.set.length;
+        let { keys: n, rekey: r } = this.#p(), i = Math.max(0, ...this.set.map((e) => e.length)), a = this.set.length + 1;
+        for (let t = 0;t < i; t++) {
+          let i = /* @__PURE__ */ new Map;
+          this.set.forEach((e, r) => {
+            if (!(e[t] instanceof c.Matcher || e[t] === Q) || !te(this.globParts[r][t]))
               return;
-            let { pre: o, suf: s } = t[a], l = o[r] * i + s[r + 1], u = n.get(l);
-            u ? u.push(a) : n.set(l, [a]);
+            let { pre: o, suf: s } = n[r], l = o[t] * a + s[t + 1], u = i.get(l);
+            u ? u.push(r) : i.set(l, [r]);
           });
-          let a = /* @__PURE__ */ new Set;
-          for (let e of n.values()) {
+          let o = /* @__PURE__ */ new Set;
+          for (let e of i.values()) {
             if (e.length < 2)
               continue;
-            let [t, ...n] = e, i = `@(${e.map((e) => this.globParts[e][r]).join(`|`)})`;
-            if (!(i.length > l.MAX_PATTERN_LENGTH || V(i) > 256)) {
-              this.globParts[t][r] = i, this.set[t][r] = this.parse(i);
-              for (let e of n)
-                a.add(e);
+            let [n, ...i] = e, a = `@(${e.map((e) => this.globParts[e][t]).join(`|`)})`;
+            if (!(a.length > l.MAX_PATTERN_LENGTH || V(a) > 256)) {
+              this.globParts[n][t] = a, this.set[n][t] = this.parse(a), r(n, t);
+              for (let e of i)
+                o.add(e);
             }
           }
-          if (a.size) {
-            if (e = true, this.set = this.set.filter((e, t) => !a.has(t)), this.globParts = this.globParts.filter((e, t) => !a.has(t)), this.set.length < 2)
+          if (o.size) {
+            if (e = true, this.set = this.set.filter((e, t) => !o.has(t)), this.globParts = this.globParts.filter((e, t) => !o.has(t)), this.set.length < 2)
               return;
-            t = this.#p();
+            n = n.filter((e, t) => !o.has(t));
           }
         }
       }
     }
     #p() {
-      let e = /* @__PURE__ */ new Map, t = this.globParts.map((t) => t.map((t) => {
+      let e = /* @__PURE__ */ new Map, t = (t) => {
         let n = e.get(t);
         return n === undefined && e.set(t, n = e.size), n;
-      })), n = e.size, r = Math.max(0, ...t.map((e) => e.length)), i = t.map((e) => ({ pre: [0], suf: Array(e.length + 1).fill(0) }));
-      for (let e = 0;e < r; e++) {
-        let r = /* @__PURE__ */ new Map;
-        t.forEach((t, a) => {
-          if (e >= t.length)
+      }, n = this.globParts.map((e) => e.map(t)), r = e.size + this.globParts.length, i = Math.max(0, ...n.map((e) => e.length)), a = n.map((e) => ({ pre: [0], suf: Array(e.length + 1).fill(0) })), o = [];
+      for (let e = 0;e < i; e++) {
+        let t = /* @__PURE__ */ new Map;
+        o.push(t), n.forEach((n, i) => {
+          if (e >= n.length)
             return;
-          let { pre: o } = i[a], s = o[e] * n + t[e], c = r.get(s);
-          c === undefined && r.set(s, c = r.size + 1), o.push(c);
+          let { pre: o } = a[i], s = o[e] * r + n[e], c = t.get(s);
+          c === undefined && t.set(s, c = t.size + 1), o.push(c);
         });
       }
-      for (let e = r - 1;e >= 0; e--) {
-        let r = /* @__PURE__ */ new Map;
-        t.forEach((t, a) => {
-          if (e >= t.length)
+      for (let e = i - 1;e >= 0; e--) {
+        let t = /* @__PURE__ */ new Map;
+        n.forEach((n, i) => {
+          if (e >= n.length)
             return;
-          let { suf: o } = i[a], s = o[e + 1] * n + t[e], c = r.get(s);
-          c === undefined && r.set(s, c = r.size + 1), o[e] = c;
+          let { suf: o } = a[i], s = o[e + 1] * r + n[e], c = t.get(s);
+          c === undefined && t.set(s, c = t.size + 1), o[e] = c;
         });
       }
-      return i;
+      return { keys: a, rekey: (e, n) => {
+        let i = this.globParts[e], { pre: s } = a[e];
+        for (let e = n;e < i.length; e++) {
+          let n = o[e], a = s[e] * r + t(i[e]), c = n.get(a);
+          c === undefined && n.set(a, c = n.size + 1), s[e + 1] = c;
+        }
+      } };
     }
     preprocess(e) {
       if (this.options.noglobstar)
@@ -100302,5 +100309,5 @@ export {
   run
 };
 
-//# debugId=E381BA1437AD373B64756E2164756E21
+//# debugId=3223BFDADA8D2A1764756E2164756E21
 //# sourceMappingURL=index.js.map
