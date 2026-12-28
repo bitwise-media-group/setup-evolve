@@ -54411,8 +54411,8 @@ var require_index_min3 = __commonJS(function(exports) {
   var P = (e, t = {}) => {
     if ((0, l.assertValidPattern)(e), t.nobrace || !/\{(?:(?!\{).)*\}/.test(e))
       return [e];
-    let n = e.replace(/\\\\/g, `\\\\\\\\`);
-    return (t.windowsPathsNoEscape || t[m] === false) && (n = n.replace(/\[([{}])\]/g, `[\\$1]`)), (0, s.expand)(n, { max: p(t.braceExpandMax) });
+    let n = t.windowsPathsNoEscape || t[m] === false ? e.replace(/\\/g, `\\\\`).replace(/\[([{}])\]/g, `[\\$1]`) : e.replace(/\\\\/g, `\\\\\\\\`);
+    return (0, s.expand)(n, { max: p(t.braceExpandMax) });
   };
   exports.braceExpand = P, exports.minimatch.braceExpand = exports.braceExpand;
   var F = /(?<![\\$])\{(-?\d+)\.\.(-?\d+)\}/g;
@@ -55098,8 +55098,11 @@ var require_index_min3 = __commonJS(function(exports) {
       if (e === ``)
         return ``;
       let { nocase: n, nocaseMagicOnly: r, noext: i = false, dot: a, normalize: o } = t, s = this.#l, u = s && e.includes(s) ? undefined : B(e, i);
-      if (u !== undefined && (!n || r || e.toUpperCase() === e.toLowerCase()))
-        return this.#d(u);
+      if (u !== undefined) {
+        let e = this.#d(u);
+        if (!n || r || e.toUpperCase() === e.toLowerCase())
+          return e;
+      }
       if (this.#c)
         return Q;
       let d = this.#s.get(e);
@@ -100309,5 +100312,5 @@ export {
   run
 };
 
-//# debugId=3223BFDADA8D2A1764756E2164756E21
+//# debugId=28A0593E40E1AD5564756E2164756E21
 //# sourceMappingURL=index.js.map
