@@ -40198,7 +40198,7 @@ var require_index_min = __commonJS(function(exports) {
     }
     [Symbol.toStringTag] = `LRUCache`;
     find(e, t = {}) {
-      for (let n of this.#L()) {
+      for (let n of this.#L({ allowStale: t.allowStale })) {
         let r = this.#p[n], i = this.#G(r) ? r.__staleWhileFetching : r;
         if (i !== undefined && e(i, this.#f[n], this))
           return this.#Y(this.#f[n], t);
@@ -40282,7 +40282,7 @@ var require_index_min = __commonJS(function(exports) {
       this.clear();
       for (let [t, n] of e) {
         let e = { ...n };
-        if (e.start) {
+        if (e.start !== undefined) {
           let t = Date.now() - e.start;
           e.start = this.#s.now() - t;
         }
@@ -54409,7 +54409,7 @@ var require_index_min3 = __commonJS(function(exports) {
   };
   exports.defaults = N, exports.minimatch.defaults = exports.defaults;
   var P = (e, t = {}) => {
-    if ((0, l.assertValidPattern)(e), t.nobrace || !/\{(?:(?!\{).)*\}/.test(e))
+    if ((0, l.assertValidPattern)(e), t.nobrace || !/\{(?:(?!\{).)*\}/s.test(e))
       return [e];
     let n = t.windowsPathsNoEscape || t[m] === false ? e.replace(/\\/g, `\\\\`).replace(/\[([{}])\]/g, `[\\$1]`) : e.replace(/\\\\/g, `\\\\\\\\`);
     return (0, s.expand)(n, { max: p(t.braceExpandMax) });
@@ -100312,5 +100312,5 @@ export {
   run
 };
 
-//# debugId=28A0593E40E1AD5564756E2164756E21
+//# debugId=40537E3C1FB5542F64756E2164756E21
 //# sourceMappingURL=index.js.map
