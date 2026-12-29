@@ -46564,6 +46564,39 @@ var init_dist = __esm(() => {
         }
       }
     }
+    drainRequests(failedReq, name, options) {
+      const queue = this.requests[name];
+      if (!queue || queue.length === 0) {
+        return;
+      }
+      const failedIndex = queue.indexOf(failedReq);
+      if (failedIndex !== -1) {
+        queue.splice(failedIndex, 1);
+      }
+      if (queue.length === 0) {
+        delete this.requests[name];
+        return;
+      }
+      const socketCount = this.sockets[name]?.length ?? 0;
+      const totalSocketCount = this.totalSocketCount;
+      if (socketCount >= this.maxSockets || totalSocketCount >= this.maxTotalSockets) {
+        return;
+      }
+      const nextReq = queue.shift();
+      if (!nextReq) {
+        return;
+      }
+      if (queue.length === 0) {
+        delete this.requests[name];
+      }
+      this.createSocket(nextReq, options, (err, socket) => {
+        if (err) {
+          nextReq.onSocket(null, err);
+        } else {
+          nextReq.onSocket(socket);
+        }
+      });
+    }
     getName(options) {
       const secureEndpoint = this.isSecureEndpoint(options);
       if (secureEndpoint) {
@@ -46580,17 +46613,18 @@ var init_dist = __esm(() => {
       const fakeSocket = this.incrementSockets(name);
       Promise.resolve().then(() => this.connect(req, connectOpts)).then((socket) => {
         this.decrementSockets(name, fakeSocket);
-        if (typeof socket.addRequest === "function") {
-          try {
+        try {
+          if (socket && typeof socket.addRequest === "function") {
             return socket.addRequest(req, connectOpts);
-          } catch (err) {
-            return cb(err);
           }
+          this[INTERNAL].currentSocket = socket;
+          super.createSocket(req, options, cb);
+        } catch (err) {
+          cb(err);
         }
-        this[INTERNAL].currentSocket = socket;
-        super.createSocket(req, options, cb);
       }, (err) => {
         this.decrementSockets(name, fakeSocket);
+        this.drainRequests(req, name, connectOpts);
         cb(err);
       });
     }
@@ -46670,7 +46704,33 @@ function omit2(obj, ...keys) {
   }
   return ret;
 }
-var import_debug2, debug2, HttpProxyAgent2;
+function parseHeaders(head) {
+  const byLowerName = new Map;
+  for (const line of head.split(`\r
+`).slice(1)) {
+    const colon = line.indexOf(":");
+    if (colon <= 0)
+      continue;
+    const name = line.slice(0, colon).trim();
+    const value = line.slice(colon + 1).trim();
+    const entry = byLowerName.get(name.toLowerCase());
+    if (entry) {
+      entry[1].push(value);
+    } else {
+      byLowerName.set(name.toLowerCase(), [name, [value]]);
+    }
+  }
+  return new Map(byLowerName.values());
+}
+var import_debug2, debug2, setServernameFromNonIpHost = (options) => {
+  if (options.servername === undefined && options.host && !net2.isIP(options.host)) {
+    return {
+      ...options,
+      servername: options.host
+    };
+  }
+  return options;
+}, HttpProxyAgent2;
 var init_dist2 = __esm(() => {
   init_dist();
   import_debug2 = __toESM(require_src(), 1);
@@ -46695,20 +46755,34 @@ var init_dist2 = __esm(() => {
       };
     }
     addRequest(req, opts) {
+      const rawHeaders = req._header ? parseHeaders(req._header) : null;
       req._header = null;
+      if (rawHeaders) {
+        for (const [name, value] of rawHeaders) {
+          req.setHeader(name, value.length === 1 ? value[0] : value);
+        }
+      }
       this.setRequestProps(req, opts);
       super.addRequest(req, opts);
     }
     setRequestProps(req, opts) {
       const { proxy } = this;
       const protocol = opts.secureEndpoint ? "https:" : "http:";
-      const hostname = req.getHeader("host") || "localhost";
+      let hostname = req.getHeader("host");
+      if (!hostname) {
+        const host = opts.host || "localhost";
+        const port = opts.port || "";
+        const formattedHost = net2.isIPv6(host) ? `[${host}]` : host;
+        hostname = port ? `${formattedHost}:${port}` : formattedHost;
+      }
       const base = `${protocol}//${hostname}`;
-      const url = new URL3(req.path, base);
+      const { path } = req;
+      const originForm = path.startsWith("/");
+      const url = new URL3(originForm ? "/" : path, base);
       if (opts.port !== 80) {
         url.port = String(opts.port);
       }
-      req.path = String(url);
+      req.path = originForm ? url.origin + path : String(url);
       const headers = typeof this.proxyHeaders === "function" ? this.proxyHeaders() : { ...this.proxyHeaders };
       if (proxy.username || proxy.password) {
         const auth = `${decodeURIComponent(proxy.username)}:${decodeURIComponent(proxy.password)}`;
@@ -46745,7 +46819,7 @@ var init_dist2 = __esm(() => {
       let socket;
       if (this.proxy.protocol === "https:") {
         debug2("Creating `tls.Socket`: %o", this.connectOpts);
-        socket = tls.connect(this.connectOpts);
+        socket = tls.connect(setServernameFromNonIpHost(this.connectOpts));
       } else {
         debug2("Creating `net.Socket`: %o", this.connectOpts);
         socket = net2.connect(this.connectOpts);
@@ -46762,10 +46836,14 @@ var init_dist2 = __esm(() => {
 });
 
 // node_modules/@npmcli/agent/node_modules/https-proxy-agent/dist/parse-proxy-response.js
+import { maxHeaderSize } from "http";
 function parseProxyResponse(socket) {
   return new Promise((resolve, reject) => {
     let buffersLength = 0;
     const buffers = [];
+    let connect;
+    let bodyStart = 0;
+    let tail = Buffer.alloc(0);
     function read() {
       const b = socket.read();
       if (b)
@@ -46775,31 +46853,63 @@ function parseProxyResponse(socket) {
     }
     function cleanup() {
       socket.removeListener("end", onend);
+      socket.removeListener("close", onclose);
       socket.removeListener("error", onerror);
       socket.removeListener("readable", read);
     }
     function onend() {
-      cleanup();
       debug3("onend");
+      socket.destroy();
+    }
+    function onclose() {
+      cleanup();
+      debug3("onclose");
+      if (connect) {
+        resolve({
+          connect,
+          buffered: Buffer.concat(buffers, buffersLength)
+        });
+        return;
+      }
       reject(new Error("Proxy connection ended before receiving CONNECT response"));
     }
     function onerror(err) {
       cleanup();
       debug3("onerror %o", err);
+      if (connect) {
+        resolve({
+          connect,
+          buffered: Buffer.concat(buffers, buffersLength)
+        });
+        return;
+      }
       reject(err);
     }
     function ondata(b) {
+      const previousLength = buffersLength;
       buffers.push(b);
       buffersLength += b.length;
-      const buffered = Buffer.concat(buffers, buffersLength);
-      const endOfHeaders = buffered.indexOf(`\r
+      if (connect) {
+        onbody(connect);
+        return;
+      }
+      const searched = Buffer.concat([tail, b]);
+      const index = searched.indexOf(`\r
 \r
 `);
+      const endOfHeaders = index === -1 ? -1 : previousLength - tail.length + index;
+      const maxHeadersLength = getMaxHeadersLength();
+      if (endOfHeaders === -1 ? buffersLength >= maxHeadersLength : endOfHeaders + 4 > maxHeadersLength) {
+        socket.destroy();
+        return reject(new Error("Proxy CONNECT response headers too large"));
+      }
       if (endOfHeaders === -1) {
         debug3("have not received end of HTTP headers yet...");
+        tail = searched.subarray(-3);
         read();
         return;
       }
+      const buffered = Buffer.concat(buffers, buffersLength);
       const headerParts = buffered.slice(0, endOfHeaders).toString("ascii").split(`\r
 `);
       const firstLine = headerParts.shift();
@@ -46831,25 +46941,48 @@ function parseProxyResponse(socket) {
         }
       }
       debug3("got proxy server response: %o %o", firstLine, headers);
+      connect = {
+        statusCode,
+        statusText,
+        headers
+      };
+      bodyStart = endOfHeaders + 4;
+      onbody(connect);
+    }
+    function onbody(response) {
+      const bodyLength = getExpectedBodyLength(response);
+      if (response.statusCode !== 200 && buffersLength - bodyStart < bodyLength) {
+        debug3("have not received the whole proxy response body yet...");
+        read();
+        return;
+      }
       cleanup();
       resolve({
-        connect: {
-          statusCode,
-          statusText,
-          headers
-        },
-        buffered
+        connect: response,
+        buffered: Buffer.concat(buffers, buffersLength)
       });
     }
     socket.on("error", onerror);
     socket.on("end", onend);
+    socket.on("close", onclose);
     read();
   });
 }
-var import_debug3, debug3;
+function getMaxHeadersLength() {
+  return Math.max(maxHeaderSize, 64 * 1024);
+}
+function getExpectedBodyLength({ headers }) {
+  const contentLength = Number(headers["content-length"]);
+  if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
+    return 0;
+  }
+  return Math.min(contentLength, MAX_BODY_LENGTH);
+}
+var import_debug3, debug3, MAX_BODY_LENGTH;
 var init_parse_proxy_response = __esm(() => {
   import_debug3 = __toESM(require_src(), 1);
   debug3 = import_debug3.default("https-proxy-agent:parse-proxy-response");
+  MAX_BODY_LENGTH = 64 * 1024;
 });
 
 // node_modules/@npmcli/agent/node_modules/https-proxy-agent/dist/index.js
@@ -46861,6 +46994,33 @@ import * as net3 from "net";
 import * as tls2 from "tls";
 import assert4 from "assert";
 import { URL as URL4 } from "url";
+function unshiftRemainder(socket, buffered) {
+  const endOfHeaders = buffered.indexOf(`\r
+\r
+`);
+  if (endOfHeaders === -1) {
+    return;
+  }
+  const remainder = buffered.subarray(endOfHeaders + 4);
+  if (remainder.length > 0) {
+    socket.unshift(remainder);
+  }
+}
+function destroyOnTimeout(socket) {
+  function ontimeout() {
+    debug4("Proxy connection timed out");
+    socket.destroy(new Error("Proxy connection timed out"));
+  }
+  socket.once("timeout", ontimeout);
+  return () => socket.removeListener("timeout", ontimeout);
+}
+function moveTimeout(socket, tlsSocket) {
+  if (socket.timeout) {
+    tlsSocket.setTimeout(socket.timeout);
+    socket.setTimeout(0);
+  }
+  return tlsSocket;
+}
 function resume(socket) {
   setImmediate(() => {
     socket.resume();
@@ -46876,7 +47036,7 @@ function omit3(obj, ...keys) {
   }
   return ret;
 }
-var import_debug4, debug4, setServernameFromNonIpHost = (options) => {
+var import_debug4, debug4, setServernameFromNonIpHost2 = (options) => {
   if (options.servername === undefined && options.host && !net3.isIP(options.host)) {
     return {
       ...options,
@@ -46894,6 +47054,9 @@ var init_dist3 = __esm(() => {
     constructor(proxy, opts) {
       super(opts);
       this.options = { path: undefined };
+      if (opts?.timeout !== undefined) {
+        this.options.timeout = opts.timeout;
+      }
       this.proxy = typeof proxy === "string" ? new URL4(proxy) : proxy;
       this.proxyHeaders = opts?.headers ?? {};
       debug4("Creating new HttpsProxyAgent instance: %o", this.proxy.href);
@@ -46919,7 +47082,7 @@ var init_dist3 = __esm(() => {
       let socket;
       if (proxy.protocol === "https:") {
         debug4("Creating `tls.Socket`: %o", this.connectOpts);
-        socket = tls2.connect(setServernameFromNonIpHost(this.connectOpts));
+        socket = tls2.connect(setServernameFromNonIpHost2(this.connectOpts));
       } else {
         debug4("Creating `net.Socket`: %o", this.connectOpts);
         socket = net3.connect(this.connectOpts);
@@ -46941,20 +47104,22 @@ var init_dist3 = __esm(() => {
 `;
       }
       const proxyResponsePromise = parseProxyResponse(socket);
+      const removeTimeoutListener = destroyOnTimeout(socket);
       socket.write(`${payload}\r
 `);
-      const { connect, buffered } = await proxyResponsePromise;
+      const { connect, buffered } = await proxyResponsePromise.finally(removeTimeoutListener);
       req.emit("proxyConnect", connect);
       this.emit("proxyConnect", connect, req);
       req.emit("proxy", { proxy: this.proxy.href, socket });
       if (connect.statusCode === 200) {
         req.once("socket", resume);
+        unshiftRemainder(socket, buffered);
         if (opts.secureEndpoint) {
           debug4("Upgrading socket connection to TLS");
-          return tls2.connect({
-            ...omit3(setServernameFromNonIpHost(opts), "host", "path", "port"),
+          return moveTimeout(socket, tls2.connect({
+            ...omit3(setServernameFromNonIpHost2(opts), "path", "port"),
             socket
-          });
+          }));
         }
         return socket;
       }
@@ -46984,7 +47149,7 @@ var init_dist3 = __esm(() => {
       const { proxy } = this;
       let socket;
       if (proxy.protocol === "https:") {
-        socket = tls2.connect(setServernameFromNonIpHost(this.connectOpts));
+        socket = tls2.connect(setServernameFromNonIpHost2(this.connectOpts));
       } else {
         socket = net3.connect(this.connectOpts);
       }
@@ -47006,19 +47171,21 @@ var init_dist3 = __esm(() => {
 `;
       }
       const proxyResponsePromise = parseProxyResponse(socket);
+      const removeTimeoutListener = destroyOnTimeout(socket);
       socket.write(`${payload}\r
 `);
-      const { connect } = await proxyResponsePromise;
+      const { connect, buffered } = await proxyResponsePromise.finally(removeTimeoutListener);
       req.emit("proxyConnect", connect);
       this.emit("proxyConnect", connect, req);
       if (connect.statusCode === 200) {
         req.once("socket", resume);
+        unshiftRemainder(socket, buffered);
         if (opts.secureEndpoint) {
           debug4("Upgrading socket connection to TLS");
-          return tls2.connect({
-            ...omit3(setServernameFromNonIpHost(opts), "host", "path", "port"),
+          return moveTimeout(socket, tls2.connect({
+            ...omit3(setServernameFromNonIpHost2(opts), "path", "port"),
             socket
-          });
+          }));
         }
         return socket;
       }
@@ -50118,6 +50285,39 @@ var init_dist4 = __esm(() => {
         }
       }
     }
+    drainRequests(failedReq, name, options) {
+      const queue = this.requests[name];
+      if (!queue || queue.length === 0) {
+        return;
+      }
+      const failedIndex = queue.indexOf(failedReq);
+      if (failedIndex !== -1) {
+        queue.splice(failedIndex, 1);
+      }
+      if (queue.length === 0) {
+        delete this.requests[name];
+        return;
+      }
+      const socketCount = this.sockets[name]?.length ?? 0;
+      const totalSocketCount = this.totalSocketCount;
+      if (socketCount >= this.maxSockets || totalSocketCount >= this.maxTotalSockets) {
+        return;
+      }
+      const nextReq = queue.shift();
+      if (!nextReq) {
+        return;
+      }
+      if (queue.length === 0) {
+        delete this.requests[name];
+      }
+      this.createSocket(nextReq, options, (err, socket) => {
+        if (err) {
+          nextReq.onSocket(null, err);
+        } else {
+          nextReq.onSocket(socket);
+        }
+      });
+    }
     getName(options) {
       const secureEndpoint = this.isSecureEndpoint(options);
       if (secureEndpoint) {
@@ -50134,17 +50334,18 @@ var init_dist4 = __esm(() => {
       const fakeSocket = this.incrementSockets(name);
       Promise.resolve().then(() => this.connect(req, connectOpts)).then((socket) => {
         this.decrementSockets(name, fakeSocket);
-        if (typeof socket.addRequest === "function") {
-          try {
+        try {
+          if (socket && typeof socket.addRequest === "function") {
             return socket.addRequest(req, connectOpts);
-          } catch (err) {
-            return cb(err);
           }
+          this[INTERNAL2].currentSocket = socket;
+          super.createSocket(req, options, cb);
+        } catch (err) {
+          cb(err);
         }
-        this[INTERNAL2].currentSocket = socket;
-        super.createSocket(req, options, cb);
       }, (err) => {
         this.decrementSockets(name, fakeSocket);
+        this.drainRequests(req, name, connectOpts);
         cb(err);
       });
     }
@@ -50187,7 +50388,7 @@ import { URL as URL5 } from "url";
 function parseSocksURL(url) {
   let lookup = false;
   let type = 5;
-  const host = url.hostname;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
   const port = parseInt(url.port, 10) || 1080;
   switch (url.protocol.replace(":", "")) {
     case "socks4":
@@ -50239,7 +50440,7 @@ function omit4(obj, ...keys) {
   }
   return ret;
 }
-var import_socks, import_debug5, debug5, setServernameFromNonIpHost2 = (options) => {
+var import_socks, import_debug5, debug5, setServernameFromNonIpHost3 = (options) => {
   if (options.servername === undefined && options.host && !net5.isIP(options.host)) {
     return {
       ...options,
@@ -50309,7 +50510,7 @@ var init_dist5 = __esm(() => {
       if (opts.secureEndpoint) {
         debug5("Upgrading socket connection to TLS");
         const tlsSocket = tls3.connect({
-          ...omit4(setServernameFromNonIpHost2(opts), "host", "path", "port"),
+          ...omit4(setServernameFromNonIpHost3(opts), "path", "port"),
           socket
         });
         tlsSocket.once("error", (error) => {
@@ -100312,5 +100513,5 @@ export {
   run
 };
 
-//# debugId=40537E3C1FB5542F64756E2164756E21
+//# debugId=29964BAFF2604AB764756E2164756E21
 //# sourceMappingURL=index.js.map
