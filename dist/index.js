@@ -55287,9 +55287,11 @@ var require_index_min3 = __commonJS(function(exports) {
     #E(e, t, n, r, i, a = e.length) {
       let o, s, c, l;
       for (o = r, s = i, l = Math.min(a, e.length), c = t.length;o < l && s < c; o++, s++) {
-        let n = t[s], r = e[o];
-        if (n === false || n === exports.GLOBSTAR || !W(n, r))
+        let r = t[s], i = e[o];
+        if (r === false || r === exports.GLOBSTAR)
           return false;
+        if (!W(r, i))
+          return n && i === `` && o > 0 && o === e.length - 1;
       }
       if (o === l && s === c)
         return true;
@@ -55373,9 +55375,10 @@ var require_index_min3 = __commonJS(function(exports) {
       if (!s)
         for (let e = i.length - 2;!s && e >= 0; e--)
           s = i[e];
+      let c = t && n.matchBase && (!this.negate || n.flipNegate);
       for (let e = 0;e < o.length; e++) {
-        let r = o[e], c = t ? undefined : this.#a[e];
-        if (!t && r.length === 1 && r[0] === `` ? a.length === 1 && a[0] === `` : c === `base` ? W(r[0], s) : c ? this.#h(a, r, c) : n.matchBase && r.length === 1 ? this.#S([s], [s], r, t) : this.#S(i, a, r, t))
+        let r = o[e], l = t ? undefined : this.#a[e], u = c && r.length === 1 && r[0] !== ``;
+        if (!t && r.length === 1 && r[0] === `` ? a.length === 1 && a[0] === `` : u || (l === `base` ? W(r[0], s) : l ? this.#h(a, r, l) : n.matchBase && r.length === 1 ? this.#S([s], [s], r, t) : this.#S(i, a, r, t)))
           return n.flipNegate ? true : !this.negate;
       }
       return !n.flipNegate && this.negate;
@@ -100551,5 +100554,5 @@ export {
   run
 };
 
-//# debugId=1152AF5E755EA88164756E2164756E21
+//# debugId=91A32C092AAF411864756E2164756E21
 //# sourceMappingURL=index.js.map
