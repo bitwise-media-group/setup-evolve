@@ -31727,6 +31727,7 @@ var require_utf7 = __commonJS(function(exports) {
     this.iconv = codec.iconv;
     this.inBase64 = false;
     this.base64Accum = "";
+    this.sawBase64 = false;
   }
   var base64Regex = /[A-Za-z0-9\/+]/;
   var base64Chars = [];
@@ -31742,16 +31743,20 @@ var require_utf7 = __commonJS(function(exports) {
     var lastI = 0;
     var inBase64 = this.inBase64;
     var base64Accum = this.base64Accum;
+    var sawBase64 = this.sawBase64;
     for (var i = 0;i < buf.length; i++) {
       if (!inBase64) {
         if (buf[i] == plusChar) {
           res += this.iconv.decode(buf.slice(lastI, i), "ascii");
           lastI = i + 1;
           inBase64 = true;
+          sawBase64 = false;
         }
       } else {
-        if (!base64Chars[buf[i]]) {
-          if (i == lastI && buf[i] == minusChar) {
+        if (base64Chars[buf[i]]) {
+          sawBase64 = true;
+        } else {
+          if (!sawBase64 && buf[i] == minusChar) {
             res += "+";
           } else {
             var b64str = base64Accum + this.iconv.decode(buf.slice(lastI, i), "ascii");
@@ -31777,6 +31782,7 @@ var require_utf7 = __commonJS(function(exports) {
     }
     this.inBase64 = inBase64;
     this.base64Accum = base64Accum;
+    this.sawBase64 = sawBase64;
     return res;
   };
   Utf7Decoder.prototype.end = function() {
@@ -31786,6 +31792,7 @@ var require_utf7 = __commonJS(function(exports) {
     }
     this.inBase64 = false;
     this.base64Accum = "";
+    this.sawBase64 = false;
     return res;
   };
   exports.utf7imap = Utf7IMAPCodec;
@@ -31860,6 +31867,7 @@ var require_utf7 = __commonJS(function(exports) {
     this.iconv = codec.iconv;
     this.inBase64 = false;
     this.base64Accum = "";
+    this.sawBase64 = false;
   }
   var base64IMAPChars = base64Chars.slice();
   base64IMAPChars[44] = true;
@@ -31868,16 +31876,20 @@ var require_utf7 = __commonJS(function(exports) {
     var lastI = 0;
     var inBase64 = this.inBase64;
     var base64Accum = this.base64Accum;
+    var sawBase64 = this.sawBase64;
     for (var i = 0;i < buf.length; i++) {
       if (!inBase64) {
         if (buf[i] == andChar) {
           res += this.iconv.decode(buf.slice(lastI, i), "ascii");
           lastI = i + 1;
           inBase64 = true;
+          sawBase64 = false;
         }
       } else {
-        if (!base64IMAPChars[buf[i]]) {
-          if (i == lastI && buf[i] == minusChar) {
+        if (base64IMAPChars[buf[i]]) {
+          sawBase64 = true;
+        } else {
+          if (!sawBase64 && buf[i] == minusChar) {
             res += "&";
           } else {
             var b64str = base64Accum + this.iconv.decode(buf.slice(lastI, i), "ascii").replace(/,/g, "/");
@@ -31903,6 +31915,7 @@ var require_utf7 = __commonJS(function(exports) {
     }
     this.inBase64 = inBase64;
     this.base64Accum = base64Accum;
+    this.sawBase64 = sawBase64;
     return res;
   };
   Utf7IMAPDecoder.prototype.end = function() {
@@ -31912,6 +31925,7 @@ var require_utf7 = __commonJS(function(exports) {
     }
     this.inBase64 = false;
     this.base64Accum = "";
+    this.sawBase64 = false;
     return res;
   };
 });
@@ -32955,7 +32969,7 @@ var require_dbcs_codec = __commonJS(function(exports) {
     this.gb18030 = codec.gb18030;
   }
   DBCSDecoder.prototype.write = function(buf) {
-    var newBuf = Buffer2.alloc(buf.length * 2);
+    var newBuf = Buffer2.alloc((this.prevBytes.length + buf.length) * 2);
     var nodeIdx = this.nodeIdx;
     var prevBytes = this.prevBytes;
     var prevOffset = this.prevBytes.length;
@@ -100537,5 +100551,5 @@ export {
   run
 };
 
-//# debugId=893D8F6B600094A964756E2164756E21
+//# debugId=1152AF5E755EA88164756E2164756E21
 //# sourceMappingURL=index.js.map
