@@ -53957,49 +53957,47 @@ var require_index_min3 = __commonJS(function(exports) {
       };
     }), r = /* @__PURE__ */ t((e) => {
       Object.defineProperty(e, "__esModule", { value: true }), e.parseClass = undefined;
-      let t = { "[:alnum:]": [`\\p{L}\\p{Nl}\\p{Nd}`], "[:alpha:]": [`\\p{L}\\p{Nl}`], "[:ascii:]": [`\\x00-\\x7f`], "[:blank:]": [`\\p{Zs}\\t`], "[:cntrl:]": [`\\p{Cc}`], "[:digit:]": [`\\p{Nd}`], "[:graph:]": [`\\p{Z}\\p{C}`, true], "[:lower:]": [`\\p{Ll}`], "[:print:]": [`\\p{C}`, true], "[:punct:]": [`\\p{P}\\p{S}`], "[:space:]": [`\\p{Z}\\t\\r\\n\\v\\f`], "[:upper:]": [`\\p{Lu}`], "[:word:]": [`\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}`], "[:xdigit:]": [`A-Fa-f0-9`] }, n = (e) => e.replace(/[[\]\\^-]/g, `\\$&`), r = /$./;
-      e.parseClass = (e, i, a = false, o) => {
-        let s = (e) => {
-          let t = o ? e.normalize(o) : e;
+      let t = { "[:alnum:]": [`\\p{L}\\p{Nl}\\p{Nd}`], "[:alpha:]": [`\\p{L}\\p{Nl}`], "[:ascii:]": [`\\x00-\\x7f`], "[:blank:]": [`\\p{Zs}\\t`], "[:cntrl:]": [`\\p{Cc}`], "[:digit:]": [`\\p{Nd}`], "[:graph:]": [`\\p{Z}\\p{C}`, true], "[:lower:]": [`\\p{Ll}`], "[:print:]": [`\\p{C}`, true], "[:punct:]": [`\\p{P}\\p{S}`], "[:space:]": [`\\p{Z}\\t\\r\\n\\v\\f`], "[:upper:]": [`\\p{Lu}`], "[:word:]": [`\\p{L}\\p{Nl}\\p{Nd}\\p{Pc}`], "[:xdigit:]": [`A-Fa-f0-9`] }, n = (e) => e.replace(/[[\]\\^-]/g, `\\$&`), r = /$./, i = /^./su;
+      e.parseClass = (e, a, o = false, s) => {
+        let c = (e) => {
+          let t = s ? e.normalize(s) : e;
           return [...t].length === 1 ? t : e;
-        }, c = i;
-        if (e.charAt(c) !== `[`)
+        }, l = a;
+        if (e.charAt(l) !== `[`)
           throw Error(`not in a brace expression`);
-        let l = [], u = [], d = c + 1, f = false, p = false, m = false, h = c, g = ``;
+        let u = [], d = [], f = l + 1, p = false, m = false, h = false, g = l, _ = ``, v = false;
         e:
-          for (;d < e.length; ) {
-            let i = String.fromCodePoint(e.codePointAt(d));
-            if ((i === `!` || i === `^`) && d === c + 1) {
-              m = true, d++;
+          for (;f < e.length; ) {
+            let r = String.fromCodePoint(e.codePointAt(f));
+            if ((r === `!` || r === `^`) && f === l + 1) {
+              h = true, f++;
               continue;
             }
-            if (i === `]` && f && !p) {
-              h = d + 1;
+            if (r === `]` && p && !m) {
+              g = f + 1;
               break;
             }
-            if (f = true, i === `\\` && !p) {
-              p = true, d++;
+            if (p = true, r === `\\` && !m) {
+              m = true, f++;
               continue;
             }
-            if (i === `[` && !p) {
-              for (let [n, [i, a]] of Object.entries(t))
-                if (e.startsWith(n, d)) {
-                  if (g)
-                    return [r, e.length - c];
-                  d += n.length, a ? u.push(i) : l.push(i);
+            if (r === `[` && !m) {
+              for (let [n, [r, i]] of Object.entries(t))
+                if (e.startsWith(n, f)) {
+                  _ && (v = true), f += n.length, i ? d.push(r) : u.push(r);
                   continue e;
                 }
             }
-            p = false;
-            let a = s(i);
-            g ? (a.codePointAt(0) > g.codePointAt(0) ? l.push(n(g) + `-` + n(a)) : a === g && l.push(n(a)), g = ``, d += i.length) : e.startsWith(`-]`, d + i.length) ? (l.push(n(a + `-`)), d += i.length + 1) : e.startsWith(`-`, d + i.length) ? (g = a, d += i.length + 1) : (l.push(n(a)), d += i.length);
+            m = false;
+            let i = c(r);
+            _ ? (i.codePointAt(0) > _.codePointAt(0) ? u.push(n(_) + `-` + n(i)) : i === _ && u.push(n(i)), _ = ``, f += r.length) : e.startsWith(`-]`, f + r.length) ? (u.push(n(i + `-`)), f += r.length + 1) : e.startsWith(`-`, f + r.length) ? (_ = i, f += r.length + 1) : (u.push(n(i)), f += r.length);
           }
-        if (h < d)
+        if (g < f)
           return [r, 0];
-        if (!l.length && !u.length)
-          return [r, e.length - c];
-        let _ = `[` + (m ? `^` : ``) + l.join(``) + `]`, v = `[` + (m ? `` : `^`) + u.join(``) + `]`, y = `^` + (l.length && u.length ? `(` + _ + `|` + v + `)` : l.length ? _ : v);
-        return [new RegExp(y, a ? `iu` : `u`), h - c];
+        if (v || !u.length && !d.length)
+          return [h && !v ? i : r, g - l];
+        let y = `[` + (h ? `^` : ``) + u.join(``) + `]`, b = `[` + (h ? `` : `^`) + d.join(``) + `]`, x = `^` + (u.length && d.length ? `(` + y + `|` + b + `)` : u.length ? y : b);
+        return [new RegExp(x, o ? `iu` : `u`), g - l];
       };
     });
     Object.defineProperty(e, "__esModule", { value: true }), e.Matcher = undefined;
@@ -100554,5 +100552,5 @@ export {
   run
 };
 
-//# debugId=91A32C092AAF411864756E2164756E21
+//# debugId=98D5BE8B522B190B64756E2164756E21
 //# sourceMappingURL=index.js.map
