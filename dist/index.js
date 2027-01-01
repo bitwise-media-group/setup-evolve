@@ -54677,32 +54677,34 @@ var require_index_min3 = __commonJS(function(exports) {
   var z = (e, t) => {
     if (!t && /^[?*+@]\(\)$/.test(e))
       return e;
-    let n = ``, r = false;
-    for (let i = 0;i < e.length; i++) {
-      let a = e.charAt(i);
-      if (a === `\\`)
-        n += e.charAt(++i) || a;
-      else if (a === `*` || a === `?`)
+    let n = ``, r = false, i = false, a = false;
+    for (let o = 0;o < e.length; o++) {
+      let s = e.charAt(o);
+      if (s === `\\`)
+        n += e.charAt(++o) || s;
+      else if (s === `*` || s === `?`)
         return;
-      else if (a === `[`) {
-        let t = R(e, i);
+      else if (s === `[`) {
+        let t = i ? -1 : R(e, o);
         if (t === -1) {
-          n += a;
+          i = true, n += s;
           continue;
         }
-        let o = e.slice(i + 1, t);
-        if (o.startsWith(`\\`) && (o = o.slice(1)), [...o].length !== 1 || `!^`.includes(e.charAt(i + 1)))
+        let a = e.slice(o + 1, t);
+        if (a.startsWith(`\\`) && (a = a.slice(1)), [...a].length !== 1 || `!^`.includes(e.charAt(o + 1)))
           return;
-        if (o === `.`) {
+        if (a === `.`) {
           if (!n)
             return;
           r = true;
         }
-        n += o, i = t;
-      } else if (!t && `+@!`.includes(a) && e.charAt(i + 1) === `(` && e.includes(`)`, i + 2))
-        return;
-      else
-        n += a;
+        n += a, o = t;
+      } else if (!t && !a && `+@!`.includes(s) && e.charAt(o + 1) === `(`) {
+        if (e.includes(`)`, o + 2))
+          return;
+        a = true, n += s;
+      } else
+        n += s;
     }
     return r && U(n) ? undefined : n;
   };
@@ -100566,5 +100568,5 @@ export {
   run
 };
 
-//# debugId=6F41F5EFD32DF0E464756E2164756E21
+//# debugId=861AB5BA173CD89064756E2164756E21
 //# sourceMappingURL=index.js.map
