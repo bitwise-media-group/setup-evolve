@@ -20970,6 +20970,10 @@ var require_dist2 = __commonJS(function(exports) {
         }
         return socket;
       }
+      if (opts.secureEndpoint && !isErrorStatus(connect.statusCode)) {
+        socket.destroy();
+        throw new Error(`Unexpected proxy CONNECT response status: ${connect.statusCode}`);
+      }
       socket.destroy();
       const fakeSocket = new net.Socket({ writable: false });
       fakeSocket.readable = true;
@@ -20984,6 +20988,9 @@ var require_dist2 = __commonJS(function(exports) {
   }
   HttpsProxyAgent.protocols = ["http", "https"];
   exports.HttpsProxyAgent = HttpsProxyAgent;
+  function isErrorStatus(statusCode) {
+    return statusCode >= 400 && statusCode <= 599;
+  }
   function resume(socket) {
     socket.resume();
   }
@@ -47008,6 +47015,9 @@ import * as net3 from "net";
 import * as tls2 from "tls";
 import assert4 from "assert";
 import { URL as URL4 } from "url";
+function isErrorStatus(statusCode) {
+  return statusCode >= 400 && statusCode <= 599;
+}
 function unshiftRemainder(socket, buffered) {
   const endOfHeaders = buffered.indexOf(`\r
 \r
@@ -47147,6 +47157,10 @@ var init_dist3 = __esm(() => {
           scheme
         });
         return this._connectWithAuth(req, opts, authResponse.headers);
+      }
+      if (opts.secureEndpoint && !isErrorStatus(connect.statusCode)) {
+        socket.destroy();
+        throw new Error(`Unexpected proxy CONNECT response status: ${connect.statusCode}`);
       }
       socket.destroy();
       const fakeSocket = new net3.Socket({ writable: false });
@@ -100552,5 +100566,5 @@ export {
   run
 };
 
-//# debugId=98D5BE8B522B190B64756E2164756E21
+//# debugId=6F41F5EFD32DF0E464756E2164756E21
 //# sourceMappingURL=index.js.map
